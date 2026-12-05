@@ -1,0 +1,115 @@
+/**
+ * Love Mirror Bubble Shared Styles
+ * Centralized surfaces, gradients, safe areas, and paper-doll canvas utilities
+ * to avoid duplicate style definitions across pages.
+ */
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    line-height: var(--leading-base);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font-family: inherit;
+  }
+}
+
+/* Aurora & Brand Gradients */
+.bg-aurora-field {
+  background: var(--gradient-aurora);
+}
+
+.bg-brand-gradient {
+  background: var(--gradient-brand);
+}
+
+.bg-hero-gradient {
+  background: var(--gradient-hero);
+}
+
+.bg-hero-fade {
+  background: var(--gradient-hero-fade);
+}
+
+.bg-banner-gradient {
+  background: var(--gradient-banner);
+}
+
+.bg-stage-lavender-rose {
+  background: var(--gradient-stage-lavender-rose);
+}
+
+.bg-stage-lavender {
+  background: var(--gradient-stage-lavender);
+}
+
+.bg-stage-blue {
+  background: var(--gradient-stage-blue);
+}
+
+.bg-stage-peach {
+  background: var(--gradient-stage-peach);
+}
+
+.bg-stage-mint {
+  background: var(--gradient-stage-mint);
+}
+
+/* Floating Glass Dock Surface */
+.surface-glass-dock {
+  background: var(--gradient-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--color-white);
+  box-shadow: var(--shadow-dock);
+}
+
+/* Shared Card Surface */
+.surface-card {
+  background-color: var(--color-white);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+/* Mobile Safe Areas (iPhone 18 Pro · 402 × 874 spec) */
+.safe-area-top {
+  padding-top: max(var(--safe-top), env(safe-area-inset-top));
+}
+
+.safe-area-bottom {
+  padding-bottom: max(var(--safe-bottom), env(safe-area-inset-bottom));
+}
+
+/* 1:1 Transparent Paper-Doll Canvas */
+.persona-canvas {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  user-select: none;
+  pointer-events: none;
+}
+
+.persona-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Hide scrollbars cleanly for horizontal chip strips */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

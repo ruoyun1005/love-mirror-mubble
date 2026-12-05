@@ -1,0 +1,63 @@
+# Design System
+Implement this design from Figma.
+@https://www.figma.com/design/PhkkT9M9hm0URTOq6WvH6g/%E8%B3%87%E6%96%99%E5%BA%AB%E6%87%89%E7%94%A8%EF%BC%BF%E6%88%80%E6%84%9B%E9%AD%94%E9%8F%A1%E6%B3%A1%E6%B3%A1%EF%BC%BF%E6%9C%9F%E6%9C%AB%E5%B0%88%E6%A1%88?node-id=93-1167&m=dev
+
+### 00 啟動頁
+@https://www.figma.com/design/PhkkT9M9hm0URTOq6WvH6g/%E8%B3%87%E6%96%99%E5%BA%AB%E6%87%89%E7%94%A8%EF%BC%BF%E6%88%80%E6%84%9B%E9%AD%94%E9%8F%A1%E6%B3%A1%E6%B3%A1%EF%BC%BF%E6%9C%9F%E6%9C%AB%E5%B0%88%E6%A1%88?node-id=112-2240&m=dev
+
+### 01 歡迎與登入
+@https://www.figma.com/design/PhkkT9M9hm0URTOq6WvH6g/%E8%B3%87%E6%96%99%E5%BA%AB%E6%87%89%E7%94%A8%EF%BC%BF%E6%88%80%E6%84%9B%E9%AD%94%E9%8F%A1%E6%B3%A1%E6%B3%A1%EF%BC%BF%E6%9C%9F%E6%9C%AB%E5%B0%88%E6%A1%88?node-id=93-1290&m=dev
+
+### 02 建立個人檔案
+@https://www.figma.com/design/PhkkT9M9hm0URTOq6WvH6g/%E8%B3%87%E6%96%99%E5%BA%AB%E6%87%89%E7%94%A8%EF%BC%BF%E6%88%80%E6%84%9B%E9%AD%94%E9%8F%A1%E6%B3%A1%E6%B3%A1%EF%BC%BF%E6%9C%9F%E6%9C%AB%E5%B0%88%E6%A1%88?node-id=93-1341&m=dev
+
+### 03 探索推薦
+@https://www.figma.com/design/PhkkT9M9hm0URTOq6WvH6g/%E8%B3%87%E6%96%99%E5%BA%AB%E6%87%89%E7%94%A8%EF%BC%BF%E6%88%80%E6%84%9B%E9%AD%94%E9%8F%A1%E6%B3%A1%E6%B3%A1%EF%BC%BF%E6%9C%9F%E6%9C%AB%E5%B0%88%E6%A1%88?node-id=93-1435&m=dev
+
+### 04 標籤破冰邀請
+@https://www.figma.com/design/PhkkT9M9hm0URTOq6WvH6g/%E8%B3%87%E6%96%99%E5%BA%AB%E6%87%89%E7%94%A8%EF%BC%BF%E6%88%80%E6%84%9B%E9%AD%94%E9%8F%A1%E6%B3%A1%E6%B3%A1%EF%BC%BF%E6%9C%9F%E6%9C%AB%E5%B0%88%E6%A1%88?node-id=93-1563&m=dev
+
+### 05 配對邀請匣
+@https://www.figma.com/design/PhkkT9M9hm0URTOq6WvH6g/%E8%B3%87%E6%96%99%E5%BA%AB%E6%87%89%E7%94%A8%EF%BC%BF%E6%88%80%E6%84%9B%E9%AD%94%E9%8F%A1%E6%B3%A1%E6%B3%A1%EF%BC%BF%E6%9C%9F%E6%9C%AB%E5%B0%88%E6%A1%88?node-id=93-1716&m=dev
+
+### 05-1 配對成功
+@https://www.figma.com/design/PhkkT9M9hm0URTOq6WvH6g/%E8%B3%87%E6%96%99%E5%BA%AB%E6%87%89%E7%94%A8%EF%BC%BF%E6%88%80%E6%84%9B%E9%AD%94%E9%8F%A1%E6%B3%A1%E6%B3%A1%EF%BC%BF%E6%9C%9F%E6%9C%AB%E5%B0%88%E6%A1%88?node-id=113-2419&m=dev
+
+### 06 心理測驗總覽
+@https://www.figma.com/design/PhkkT9M9hm0URTOq6WvH6g/%E8%B3%87%E6%96%99%E5%BA%AB%E6%87%89%E7%94%A8%EF%BC%BF%E6%88%80%E6%84%9B%E9%AD%94%E9%8F%A1%E6%B3%A1%E6%B3%A1%EF%BC%BF%E6%9C%9F%E6%9C%AB%E5%B0%88%E6%A1%88?node-id=93-1839&m=dev
+
+### 06-1 測驗開始頁
+@https://www.figma.com/design/PhkkT9M9hm0URTOq6WvH6g/%E8%B3%87%E6%96%99%E5%BA%AB%E6%87%89%E7%94%A8%EF%BC%BF%E6%88%80%E6%84%9B%E9%AD%94%E9%8F%A1%E6%B3%A1%E6%B3%A1%EF%BC%BF%E6%9C%9F%E6%9C%AB%E5%B0%88%E6%A1%88?node-id=116-2562&m=dev
+
+### 07 心理測驗作答
+@https://www.figma.com/design/PhkkT9M9hm0URTOq6WvH6g/%E8%B3%87%E6%96%99%E5%BA%AB%E6%87%89%E7%94%A8%EF%BC%BF%E6%88%80%E6%84%9B%E9%AD%94%E9%8F%A1%E6%B3%A1%E6%B3%A1%EF%BC%BF%E6%9C%9F%E6%9C%AB%E5%B0%88%E6%A1%88?node-id=93-2010&m=dev
+
+### 07-1 測驗完成・解鎖角色
+@https://www.figma.com/design/PhkkT9M9hm0URTOq6WvH6g/%E8%B3%87%E6%96%99%E5%BA%AB%E6%87%89%E7%94%A8%EF%BC%BF%E6%88%80%E6%84%9B%E9%AD%94%E9%8F%A1%E6%B3%A1%E6%B3%A1%EF%BC%BF%E6%9C%9F%E6%9C%AB%E5%B0%88%E6%A1%88?node-id=117-2626&m=dev
+
+### 08 測驗結果與分享
+@https://www.figma.com/design/PhkkT9M9hm0URTOq6WvH6g/%E8%B3%87%E6%96%99%E5%BA%AB%E6%87%89%E7%94%A8%EF%BC%BF%E6%88%80%E6%84%9B%E9%AD%94%E9%8F%A1%E6%B3%A1%E6%B3%A1%EF%BC%BF%E6%9C%9F%E6%9C%AB%E5%B0%88%E6%A1%88?node-id=93-2084&m=dev
+
+### 09 二十人格圖鑑
+@https://www.figma.com/design/PhkkT9M9hm0URTOq6WvH6g/%E8%B3%87%E6%96%99%E5%BA%AB%E6%87%89%E7%94%A8%EF%BC%BF%E6%88%80%E6%84%9B%E9%AD%94%E9%8F%A1%E6%B3%A1%E6%B3%A1%EF%BC%BF%E6%9C%9F%E6%9C%AB%E5%B0%88%E6%A1%88?node-id=93-2196&m=dev
+
+### 10 私密聊天室列表
+@https://www.figma.com/design/PhkkT9M9hm0URTOq6WvH6g/%E8%B3%87%E6%96%99%E5%BA%AB%E6%87%89%E7%94%A8%EF%BC%BF%E6%88%80%E6%84%9B%E9%AD%94%E9%8F%A1%E6%B3%A1%E6%B3%A1%EF%BC%BF%E6%9C%9F%E6%9C%AB%E5%B0%88%E6%A1%88?node-id=93-2405&m=dev
+
+### 11 一對一聊天室
+@https://www.figma.com/design/PhkkT9M9hm0URTOq6WvH6g/%E8%B3%87%E6%96%99%E5%BA%AB%E6%87%89%E7%94%A8%EF%BC%BF%E6%88%80%E6%84%9B%E9%AD%94%E9%8F%A1%E6%B3%A1%E6%B3%A1%EF%BC%BF%E6%9C%9F%E6%9C%AB%E5%B0%88%E6%A1%88?node-id=93-2544&m=dev
+
+### 12 魔法更衣室
+@https://www.figma.com/design/PhkkT9M9hm0URTOq6WvH6g/%E8%B3%87%E6%96%99%E5%BA%AB%E6%87%89%E7%94%A8%EF%BC%BF%E6%88%80%E6%84%9B%E9%AD%94%E9%8F%A1%E6%B3%A1%E6%B3%A1%EF%BC%BF%E6%9C%9F%E6%9C%AB%E5%B0%88%E6%A1%88?node-id=93-2643&m=dev
+
+### 13 泡泡造型商店
+@https://www.figma.com/design/PhkkT9M9hm0URTOq6WvH6g/%E8%B3%87%E6%96%99%E5%BA%AB%E6%87%89%E7%94%A8%EF%BC%BF%E6%88%80%E6%84%9B%E9%AD%94%E9%8F%A1%E6%B3%A1%E6%B3%A1%EF%BC%BF%E6%9C%9F%E6%9C%AB%E5%B0%88%E6%A1%88?node-id=93-2814&m=dev
+
+### 14 個人與成就
+@https://www.figma.com/design/PhkkT9M9hm0URTOq6WvH6g/%E8%B3%87%E6%96%99%E5%BA%AB%E6%87%89%E7%94%A8%EF%BC%BF%E6%88%80%E6%84%9B%E9%AD%94%E9%8F%A1%E6%B3%A1%E6%B3%A1%EF%BC%BF%E6%9C%9F%E6%9C%AB%E5%B0%88%E6%A1%88?node-id=93-3023&m=dev
+
+### 15 已送出邀請
+@https://www.figma.com/design/PhkkT9M9hm0URTOq6WvH6g/%E8%B3%87%E6%96%99%E5%BA%AB%E6%87%89%E7%94%A8%EF%BC%BF%E6%88%80%E6%84%9B%E9%AD%94%E9%8F%A1%E6%B3%A1%E6%B3%A1%EF%BC%BF%E6%9C%9F%E6%9C%AB%E5%B0%88%E6%A1%88?node-id=93-3204&m=dev
+
+### 角色元件（20 個人格角色）
+@https://www.figma.com/design/PhkkT9M9hm0URTOq6WvH6g/%E8%B3%87%E6%96%99%E5%BA%AB%E6%87%89%E7%94%A8%EF%BC%BF%E6%88%80%E6%84%9B%E9%AD%94%E9%8F%A1%E6%B3%A1%E6%B3%A1%EF%BC%BF%E6%9C%9F%E6%9C%AB%E5%B0%88%E6%A1%88?node-id=95-2415&m=dev
