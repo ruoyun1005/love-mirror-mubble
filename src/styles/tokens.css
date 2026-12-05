@@ -1,0 +1,168 @@
+/**
+ * Love Mirror Bubble (戀愛魔鏡泡泡) Design Tokens
+ * Source: Figma "00 設計系統 · Aurora & characters" (node 65:275)
+ */
+
+:root {
+  /* 01 / Color Tokens */
+  --color-canvas: #f8f9fc;
+  --color-primary: #4f46e5;
+  --color-primary-hover: #4338ca;
+  --color-primary-active: #3730a3;
+  --color-teal: #0d9488;
+  --color-purple: #7c3aed;
+  --color-blue: #e0f2fe;
+  --color-lavender: #ede9fe;
+  --color-mint: #dcfce7;
+  --color-peach: #ffedd5;
+  --color-ink: #111827;
+  --color-muted: #4b5563;
+  --color-hint: #6b7280;
+  --color-white: #ffffff;
+  --color-line: #e5e7eb;
+  --color-aurora: #eef2ff;
+  --color-rose: #fce7f3;
+  --color-red: #e0526c;
+  --color-red-hover: #c83e58;
+
+  /* 02 / Typography Tokens */
+  --font-sans: 'Noto Sans TC', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --leading-base: 1.45;
+  --text-display: 2rem;      /* 32px */
+  --text-h1: 1.8125rem;      /* 29px */
+  --text-h2: 1.5rem;         /* 24px */
+  --text-sheet: 1.4375rem;   /* 23px */
+  --text-h3: 1.125rem;       /* 18px */
+  --text-body: 0.9375rem;    /* 15px */
+  --text-sub: 0.8125rem;     /* 13px */
+  --text-label: 0.75rem;     /* 12px */
+  --text-caption: 0.6875rem; /* 11px */
+  --text-micro: 0.625rem;    /* 10px */
+
+  /* 03 / Spacing & Safe Area Tokens */
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-40: 40px;
+  --safe-top: 59px;
+  --safe-bottom: 34px;
+  --device-width: 402px;
+
+  /* 04 / Radius Tokens */
+  --radius-sm: 10px;
+  --radius-input: 16px;
+  --radius-button: 18px;
+  --radius-textarea: 20px;
+  --radius-card: 24px;
+  --radius-sheet: 32px;
+  --radius-frame: 32px;
+  --radius-device: 40px;
+  --radius-pill: 100px;
+
+  /* Overlay & Backdrop Tokens */
+  --color-backdrop: rgba(17, 24, 39, 0.24);
+
+  /* 05 / Shadow Tokens */
+  --shadow-card: 0 4px 20px rgba(17, 24, 39, 0.04);
+  --shadow-card-hover: 0 10px 28px rgba(79, 70, 229, 0.1);
+  --shadow-dock: 0 6px 10px rgba(56, 56, 102, 0.09);
+  --shadow-primary: 0 8px 20px rgba(79, 70, 229, 0.24);
+  --shadow-float: 0 12px 32px rgba(79, 70, 229, 0.14);
+
+  /* 06 / Gradient Tokens */
+  --gradient-aurora: radial-gradient(
+      circle at 18% 18%,
+      rgba(237, 233, 254, 0.95) 0%,
+      rgba(237, 233, 254, 0) 55%
+    ),
+    radial-gradient(
+      circle at 85% 22%,
+      rgba(224, 242, 254, 0.9) 0%,
+      rgba(224, 242, 254, 0) 55%
+    ),
+    radial-gradient(
+      circle at 55% 88%,
+      rgba(252, 231, 243, 0.7) 0%,
+      rgba(252, 231, 243, 0) 55%
+    ),
+    var(--color-aurora);
+  --gradient-brand: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+  --gradient-glass: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(255, 255, 255, 0.8) 100%
+  );
+  --gradient-stage-lavender: linear-gradient(180deg, #ede9fe 0%, #eef2ff 100%);
+  --gradient-stage-blue: linear-gradient(180deg, #e0f2fe 0%, #eef2ff 100%);
+  --gradient-stage-peach: linear-gradient(180deg, #ffedd5 0%, #fce7f3 100%);
+  --gradient-stage-mint: linear-gradient(180deg, #dcfce7 0%, #e0f2fe 100%);
+}
+
+@theme {
+  /* Colors */
+  --color-canvas: #f8f9fc;
+  --color-primary: #4f46e5;
+  --color-primary-hover: #4338ca;
+  --color-primary-active: #3730a3;
+  --color-teal: #0d9488;
+  --color-purple: #7c3aed;
+  --color-blue: #e0f2fe;
+  --color-lavender: #ede9fe;
+  --color-mint: #dcfce7;
+  --color-peach: #ffedd5;
+  --color-ink: #111827;
+  --color-muted: #4b5563;
+  --color-hint: #6b7280;
+  --color-white: #ffffff;
+  --color-line: #e5e7eb;
+  --color-aurora: #eef2ff;
+  --color-rose: #fce7f3;
+  --color-red: #e0526c;
+  --color-red-hover: #c83e58;
+
+  /* Font Family */
+  --font-sans: 'Noto Sans TC', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Font Sizes (mapped to Figma Noto Sans TC scale) */
+  --text-display: 2rem;
+  --text-display--line-height: 1.45;
+  --text-h1: 1.8125rem;
+  --text-h1--line-height: 1.45;
+  --text-h2: 1.5rem;
+  --text-h2--line-height: 1.45;
+  --text-sheet: 1.4375rem;
+  --text-sheet--line-height: 1.45;
+  --text-h3: 1.125rem;
+  --text-h3--line-height: 1.45;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.45;
+  --text-sub: 0.8125rem;
+  --text-sub--line-height: 1.45;
+  --text-label: 0.75rem;
+  --text-label--line-height: 1.45;
+  --text-caption: 0.6875rem;
+  --text-caption--line-height: 1.45;
+  --text-micro: 0.625rem;
+  --text-micro--line-height: 1.45;
+
+  /* Radii */
+  --radius-input: 16px;
+  --radius-button: 18px;
+  --radius-textarea: 20px;
+  --radius-card: 24px;
+  --radius-sheet: 32px;
+  --radius-frame: 32px;
+  --radius-device: 40px;
+  --radius-pill: 100px;
+
+  /* Shadows */
+  --shadow-card: 0 4px 20px rgba(17, 24, 39, 0.04);
+  --shadow-card-hover: 0 10px 28px rgba(79, 70, 229, 0.1);
+  --shadow-dock: 0 6px 10px rgba(56, 56, 102, 0.09);
+  --shadow-primary: 0 8px 20px rgba(79, 70, 229, 0.24);
+  --shadow-float: 0 12px 32px rgba(79, 70, 229, 0.14);
+}
