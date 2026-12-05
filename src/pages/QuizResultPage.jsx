@@ -3,24 +3,22 @@ import { useNavigate, useParams } from 'react-router-dom';
 import {
   Button,
   Card,
-  Heading,
   Icon,
   PersonaCanvas,
   SafeAreaLayout,
   Text,
-  TopBar,
   getPersonaById,
 } from '../design-system';
 import { VALUE_QUIZZES } from './QuizOverviewPage';
 
 const TOP_MATCHES = [
-  { id: 'ayang', name: '阿楊', personaId: 'crescent-moon', score: 94 },
-  { id: 'ayan', name: '阿言', personaId: 'cookie', score: 93 },
-  { id: 'acheng', name: '阿澄', personaId: 'peach', score: 92 },
+  { id: 'ayang', name: '阿楊', personaId: 'crescent-moon', avatarBg: 'bg-aurora', score: 94 },
+  { id: 'ayan', name: '阿言', personaId: 'cookie', avatarBg: 'bg-rose', score: 93 },
+  { id: 'acheng', name: '阿澄', personaId: 'peach', avatarBg: 'bg-peach', score: 92 },
 ];
 
 /**
- * 08 測驗結果與分享 (Figma node 65:1512)
+ * 08 測驗結果與分享 (Figma node 93:2084)
  */
 export function QuizResultPage() {
   const navigate = useNavigate();
@@ -36,76 +34,67 @@ export function QuizResultPage() {
   };
 
   return (
-    <SafeAreaLayout contentClassName="pt-3 sm:safe-area-top pb-8 gap-4">
-      <TopBar
-        title="你的戀愛價值觀"
-        leading={
-          <button
-            type="button"
-            onClick={() => navigate('/quiz')}
-            aria-label="返回心理測驗"
-            className="-ml-1.5 inline-flex items-center justify-center size-8 rounded-pill text-ink hover:bg-aurora transition-colors cursor-pointer"
-          >
-            <Icon name="back" size={22} />
-          </button>
-        }
-      />
+    <SafeAreaLayout contentClassName="pt-4 sm:safe-area-top pb-8 gap-4">
+      {/* Header */}
+      <header className="flex items-center gap-3 w-full">
+        <button
+          type="button"
+          onClick={() => navigate('/quiz')}
+          aria-label="返回心理測驗"
+          className="inline-flex items-center justify-center size-[44px] rounded-full bg-white shadow-card text-ink hover:bg-aurora transition-colors cursor-pointer shrink-0"
+        >
+          <Icon name="back" size={20} />
+        </button>
+        <h1 className="text-h3 font-bold text-ink">你的戀愛價值觀</h1>
+      </header>
 
-      {/* Mint Result Showcase Card */}
-      <div className="bg-mint rounded-card p-5 flex flex-col gap-3">
+      {/* Mint-to-Cream Result Showcase Card */}
+      <div
+        className="rounded-[28px] p-6 flex flex-col gap-3"
+        style={{
+          backgroundImage: 'linear-gradient(180deg, #dcfce7 0%, #f0fdf4 45%, #fef9c3 100%)',
+        }}
+      >
         <div className="flex items-center justify-between">
-          <span className="text-caption font-bold text-teal tracking-wide">
+          <span className="text-caption font-bold text-[#166534] tracking-wider">
             LOVE MIRROR BUBBLE
           </span>
-          <span className="text-caption text-hint tabular-nums">2026.12.02</span>
+          <span className="text-caption font-bold text-[#166534] tabular-nums">2026.12.02</span>
         </div>
 
-        <Text variant="sub">{quiz.title}</Text>
+        <p className="text-sub font-medium text-[#15803d]">{quiz.title}</p>
 
-        {/* Centered Halo + Persona */}
-        <div className="relative flex items-center justify-center py-2">
-          <div
-            aria-hidden="true"
-            className="absolute size-[176px] rounded-pill bg-white/60 pointer-events-none"
-          />
-          <PersonaCanvas personaId={persona.id} size={172} className="relative z-10" />
+        {/* Centered Persona */}
+        <div className="flex items-center justify-center py-4">
+          <PersonaCanvas personaId={persona.id} size={168} showDefaultOutfit={false} />
         </div>
 
-        <Heading level="h1">{persona.name}</Heading>
+        <h2 className="font-display text-[32px] leading-tight text-ink">{persona.name}</h2>
 
         <div>
-          <span className="inline-flex items-center justify-center bg-white rounded-pill px-4 h-[30px] text-caption font-bold text-teal">
-            像青蘋果，讓愛持續生長
+          <span className="inline-flex items-center justify-center bg-white rounded-pill px-4 h-[32px] text-sub font-bold text-[#15803d]">
+            {quiz.resultTagline || `像${persona.shapeName}，讓愛持續生長`}
           </span>
         </div>
 
-        <Text variant="sub" className="leading-[1.6]">
-          你相信，好的關係不是找到完美的人，
-          <br />
-          而是陪彼此慢慢成為更喜歡的自己。
-          <br />
-          願意溝通、一起嘗試，也為對方的進步喝采。
+        <Text variant="sub" className="text-muted leading-[1.7] pt-1">
+          你相信，好的關係不是找到完美的人，而是陪彼此慢慢成為更喜歡的自己。願意溝通、一起嘗試，也為對方的進步喝采。
         </Text>
       </div>
 
       {/* Share CTA */}
-      <Button
-        variant="primary"
-        fullWidth
-        leftIcon={<Icon name="download" size={18} />}
-        onClick={handleExport}
-      >
+      <Button variant="cta" fullWidth onClick={handleExport}>
         {exported ? '已匯出分享圖卡 ✓' : '匯出分享圖卡'}
       </Button>
 
       {/* Top 3 Compatible Users */}
-      <div className="pt-1 flex flex-col gap-3">
+      <div className="pt-2 flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <Text variant="bodyBold">與此角色最合拍的 3 位用戶</Text>
           <button
             type="button"
             onClick={() => navigate('/explore')}
-            className="text-caption font-bold text-primary hover:underline cursor-pointer"
+            className="text-sub font-bold text-primary hover:underline cursor-pointer"
           >
             查看全部 →
           </button>
@@ -118,16 +107,19 @@ export function QuizResultPage() {
               padding="sm"
               interactive
               onClick={() => navigate('/explore')}
-              className="p-3 flex flex-col items-center gap-1.5"
+              className="flex flex-col items-center text-center gap-1.5 rounded-[20px]"
             >
-              <PersonaCanvas personaId={user.personaId} size={56} />
-              <div className="w-full flex items-baseline justify-between gap-1 pt-1">
-                <span className="text-sub font-bold text-ink truncate">{user.name}</span>
-                <span className="text-caption font-bold text-teal tabular-nums">
-                  {user.score}%
-                </span>
+              <div
+                className={[
+                  'size-[56px] rounded-[16px] flex items-center justify-center',
+                  user.avatarBg,
+                ].join(' ')}
+              >
+                <PersonaCanvas personaId={user.personaId} size={46} showDefaultOutfit={false} />
               </div>
-              <span className="w-full text-micro text-primary">點選破冰 →</span>
+              <p className="text-sub font-bold text-ink mt-0.5">{user.name}</p>
+              <p className="text-caption font-bold text-teal tabular-nums">{user.score}%</p>
+              <span className="text-caption font-bold text-primary">點選破冰 →</span>
             </Card>
           ))}
         </div>

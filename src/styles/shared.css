@@ -32,6 +32,22 @@
   background: var(--gradient-brand);
 }
 
+.bg-hero-gradient {
+  background: var(--gradient-hero);
+}
+
+.bg-hero-fade {
+  background: var(--gradient-hero-fade);
+}
+
+.bg-banner-gradient {
+  background: var(--gradient-banner);
+}
+
+.bg-stage-lavender-rose {
+  background: var(--gradient-stage-lavender-rose);
+}
+
 .bg-stage-lavender {
   background: var(--gradient-stage-lavender);
 }

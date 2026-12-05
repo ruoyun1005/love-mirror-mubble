@@ -3,17 +3,17 @@ import React from 'react';
 const TONE_CLASSES = {
   selected: 'bg-aurora text-primary',
   solid: 'bg-primary text-white',
-  default: 'bg-white text-muted border border-line/70 hover:bg-aurora/60',
-  lavender: 'bg-lavender text-purple',
-  peach: 'bg-peach text-muted',
+  default: 'bg-white text-muted border border-line hover:bg-aurora/60 font-medium',
+  lavender: 'bg-lavender text-[#5b21b6]',
+  peach: 'bg-peach text-[#9a3412]',
   blue: 'bg-blue text-muted',
   mint: 'bg-mint text-teal',
-  rose: 'bg-rose text-red',
+  rose: 'bg-rose text-[#9d174d]',
 };
 
 const SIZE_CLASSES = {
   md: 'h-[36px] px-4 text-sub gap-2',
-  sm: 'h-[30px] px-3 text-caption gap-1.5',
+  sm: 'h-[28px] px-3 text-sub gap-1.5',
 };
 
 /**

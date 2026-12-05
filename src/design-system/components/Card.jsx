@@ -1,6 +1,7 @@
 import React from 'react';
 
 const STAGE_BG_CLASSES = {
+  'lavender-rose': 'bg-stage-lavender-rose',
   lavender: 'bg-lavender',
   blue: 'bg-blue',
   peach: 'bg-peach',
@@ -51,6 +52,7 @@ export function Card({
 export function CardStage({
   tone = 'lavender',
   showHalo = true,
+  leadingBadge = null,
   badge = null,
   className = '',
   children,
@@ -59,7 +61,7 @@ export function CardStage({
   return (
     <div
       className={[
-        'relative flex items-center justify-center min-h-[191px] overflow-hidden rounded-t-card',
+        'relative flex items-center justify-center min-h-[196px] overflow-hidden rounded-t-card',
         STAGE_BG_CLASSES[tone] || STAGE_BG_CLASSES.lavender,
         className,
       ]
@@ -74,7 +76,8 @@ export function CardStage({
         />
       )}
       <div className="relative z-10 flex items-center justify-center">{children}</div>
-      {badge && <div className="absolute top-3.5 right-3.5 z-20">{badge}</div>}
+      {leadingBadge && <div className="absolute top-4 left-4 z-20">{leadingBadge}</div>}
+      {badge && <div className="absolute top-4 right-4 z-20">{badge}</div>}
     </div>
   );
 }

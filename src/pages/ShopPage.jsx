@@ -1,34 +1,18 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   CATALOG_ITEMS,
-  Card,
-  Chip,
   FloatingDock,
-  Heading,
-  Icon,
+  PersonaCanvas,
   SafeAreaLayout,
   Text,
   WARDROBE_CATEGORIES,
 } from '../design-system';
 
-const SHOP_ITEM_IDS = [
-  'indigo-knit-vest',
-  'straw-hat',
-  'aurora-bubble',
-  'mist-pants',
-  'daily-tote',
-  'warm-mug',
-];
-
-const TILE_BG = {
-  aurora: 'bg-aurora',
-  peach: 'bg-peach',
-  lavender: 'bg-lavender',
-  blue: 'bg-blue',
-  rose: 'bg-rose',
-  mint: 'bg-mint',
-};
+const SHOP_ITEM_IDS = ['straw-hat', 'beanie', 'sunglasses', 'striped-scarf', 'guitar', 'daisy'];
+const SHOP_ITEMS = SHOP_ITEM_IDS.map((id) => CATALOG_ITEMS.find((item) => item.id === id)).filter(
+  Boolean,
+);
 
 const DOCK_ROUTES = {
   quiz: '/quiz',
@@ -39,40 +23,30 @@ const DOCK_ROUTES = {
 };
 
 /**
- * 13 泡泡造型商店 (Figma node 65:2242)
+ * 13 泡泡造型商店 (Figma node 93:2814)
  */
-export function ShopPage({ initialCoins = 280 }) {
+export function ShopPage() {
   const navigate = useNavigate();
-  const [coins, setCoins] = useState(initialCoins);
-  const [selectedCategory, setSelectedCategory] = useState('all');
-  const [ownedIds, setOwnedIds] = useState(
-    CATALOG_ITEMS.filter((i) => i.owned).map((i) => i.id),
+  const [coins, setCoins] = useState(280);
+  const [selectedCategory, setSelectedCategory] = useState('全部');
+  const [ownedIds, setOwnedIds] = useState(() =>
+    SHOP_ITEMS.filter((i) => i.owned).map((i) => i.id),
   );
-  const [notice, setNotice] = useState('');
 
-  const shopItems = useMemo(() => {
-    const base = SHOP_ITEM_IDS.map((id) =>
-      CATALOG_ITEMS.find((item) => item.id === id),
-    ).filter(Boolean);
+  const filteredItems =
+    selectedCategory === '全部'
+      ? SHOP_ITEMS
+      : SHOP_ITEMS.filter((item) => item.category === selectedCategory);
 
-    if (selectedCategory === 'all') return base;
-    return base.filter((item) => item.category === selectedCategory);
-  }, [selectedCategory]);
-
-  const handleRedeem = (item) => {
-    if (ownedIds.includes(item.id)) return;
-    if (coins < item.price) {
-      setNotice('泡泡幣不足，完成測驗或成就任務即可免費獲得！');
-      return;
-    }
+  const handleBuy = (item) => {
+    if (ownedIds.includes(item.id) || coins < item.price) return;
     setCoins((prev) => prev - item.price);
     setOwnedIds((prev) => [...prev, item.id]);
-    setNotice(`已成功兌換「${item.name}」！`);
   };
 
   return (
     <SafeAreaLayout
-      contentClassName="pt-3 sm:safe-area-top gap-3"
+      contentClassName="pt-4 sm:safe-area-top gap-4"
       footer={
         <FloatingDock
           activeTab="wardrobe"
@@ -82,113 +56,109 @@ export function ShopPage({ initialCoins = 280 }) {
     >
       {/* Header */}
       <div className="flex flex-col gap-1">
-        <Heading level="h2" className="text-[25px]">
-          泡泡造型商店
-        </Heading>
-        <Text variant="sub">為你的每一種個性，加一點喜歡。</Text>
+        <h1 className="font-display text-[29px] leading-tight text-ink">泡泡造型商店</h1>
+        <Text variant="body" className="text-muted">
+          為你的每一種個性，加一點喜歡。
+        </Text>
       </div>
 
-      {/* Balance Card */}
-      <div className="bg-aurora rounded-card px-4 py-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Icon name="coin" size={44} />
-          <div>
-            <Text variant="caption">可用泡泡幣</Text>
-            <p className="text-h1 font-bold text-ink leading-tight tabular-nums">
-              {coins}
-            </p>
-          </div>
+      {/* Amber-to-Pink Coin Balance Card */}
+      <div
+        className="relative w-full h-[104px] rounded-[24px] overflow-hidden px-5 py-3.5 flex flex-col justify-between"
+        style={{
+          backgroundImage: 'linear-gradient(155deg, #f59e0b 13%, #f472b6 87%)',
+        }}
+      >
+        <div className="relative z-10">
+          <p className="text-sub text-[#fff7ed]">可用泡泡幣</p>
+          <p className="text-[32px] font-bold text-white leading-tight tabular-nums mt-0.5">
+            ◉ {coins}
+          </p>
         </div>
         <button
           type="button"
           onClick={() => navigate('/profile')}
-          className="h-[34px] px-4 rounded-pill bg-white text-caption font-bold text-primary shadow-card hover:bg-lavender/50 transition-colors cursor-pointer whitespace-nowrap"
+          className="relative z-10 self-start text-sub font-bold text-white hover:underline cursor-pointer"
         >
           做任務賺幣 →
         </button>
+
+        <div aria-hidden="true" className="absolute right-1 -top-2 pointer-events-none">
+          <PersonaCanvas personaId="sun" size={112} showDefaultOutfit={false} />
+        </div>
       </div>
 
-      {/* Category Filter Strip */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar -mx-6 px-6">
+      {/* Category Filter Pills */}
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-6 px-6">
         {WARDROBE_CATEGORIES.map((cat) => {
-          const isSelected = cat.id === selectedCategory;
+          const isActive = selectedCategory === cat;
           return (
-            <Chip
-              key={cat.id}
-              variant={isSelected ? 'solid' : 'default'}
-              size="sm"
-              onClick={() => setSelectedCategory(cat.id)}
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setSelectedCategory(cat)}
+              className={[
+                'h-[34px] px-3.5 rounded-pill text-sub font-bold whitespace-nowrap transition-colors cursor-pointer',
+                isActive ? 'bg-ink text-white' : 'bg-white text-muted hover:bg-aurora',
+              ].join(' ')}
             >
-              {cat.label}
-            </Chip>
+              {cat}
+            </button>
           );
         })}
       </div>
-
-      {notice && (
-        <div className="bg-white border border-line rounded-input px-3.5 py-2 text-caption text-primary font-bold">
-          {notice}
-        </div>
-      )}
 
       {/* 3-Column Shop Grid */}
       <div className="grid grid-cols-3 gap-2.5">
-        {shopItems.map((item) => {
+        {filteredItems.map((item) => {
           const isOwned = ownedIds.includes(item.id);
+          const canAfford = coins >= item.price;
           return (
-            <Card
+            <div
               key={item.id}
-              padding="none"
-              className="p-2.5 flex flex-col gap-2 rounded-button"
+              className="h-[138px] rounded-[20px] bg-white p-2.5 flex flex-col items-center justify-between shadow-card"
             >
-              <div
-                className={[
-                  'aspect-square w-full rounded-input flex items-center justify-center p-2',
-                  TILE_BG[item.tone] || TILE_BG.aurora,
-                ].join(' ')}
-              >
-                {item.iconSrc && (
-                  <img
-                    src={item.iconSrc}
-                    alt={item.name}
-                    className="max-h-[48px] max-w-[48px] object-contain"
-                  />
-                )}
+              <div className="h-[48px] flex items-center justify-center">
+                <img
+                  src={item.src}
+                  alt={item.name}
+                  className="h-[42px] w-auto max-w-[72px] object-contain"
+                />
               </div>
+              <p className="text-sub font-bold text-ink">{item.name}</p>
 
-              <p className="text-caption font-bold text-ink truncate">{item.name}</p>
-
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-micro text-muted tabular-nums whitespace-nowrap">
-                  ◉ {item.price}
+              {isOwned ? (
+                <span className="inline-flex items-center justify-center h-[24px] px-3 rounded-pill bg-[#ccfbf1] text-[#0f766e] text-label font-bold">
+                  已擁有
                 </span>
-                {isOwned ? (
-                  <span className="inline-flex items-center justify-center h-[24px] px-2 rounded-pill bg-canvas text-micro font-bold text-hint whitespace-nowrap">
-                    已擁有
+              ) : (
+                <div className="w-full flex items-center justify-between gap-1">
+                  <span className="text-label font-bold text-[#92400e] tabular-nums whitespace-nowrap">
+                    ◉ {item.price}
                   </span>
-                ) : (
                   <button
                     type="button"
-                    onClick={() => handleRedeem(item)}
-                    className="inline-flex items-center justify-center h-[24px] px-2.5 rounded-pill bg-primary text-micro font-bold text-white hover:bg-primary-hover transition-colors cursor-pointer whitespace-nowrap"
+                    disabled={!canAfford}
+                    onClick={() => handleBuy(item)}
+                    className="h-[24px] px-2.5 rounded-pill bg-primary text-white text-label font-bold hover:bg-primary-hover transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
                   >
                     兌換
                   </button>
-                )}
-              </div>
-            </Card>
+                </div>
+              )}
+            </div>
           );
         })}
       </div>
 
-      {/* Bottom Promo Banner */}
+      {/* Earn Coins Callout */}
       <button
         type="button"
         onClick={() => navigate('/profile')}
-        className="mt-1 w-full bg-peach rounded-button px-4 py-3.5 text-left hover:opacity-95 transition-opacity cursor-pointer"
+        className="w-full rounded-[20px] bg-aurora px-5 py-4 text-left hover:bg-lavender/70 transition-colors cursor-pointer"
       >
-        <p className="text-sub font-bold text-ink">喜歡的造型，用探索自己來換。</p>
-        <p className="text-caption text-muted mt-0.5">
+        <p className="text-body font-bold text-ink">喜歡的造型，用探索自己來換。</p>
+        <p className="text-sub font-medium text-primary mt-1">
           完成測驗與成就任務，免費賺取泡泡幣 →
         </p>
       </button>

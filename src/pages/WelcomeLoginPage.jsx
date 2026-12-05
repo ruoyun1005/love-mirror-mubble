@@ -2,19 +2,37 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Button,
-  Heading,
   Input,
   PersonaCanvas,
   SafeAreaLayout,
   Text,
-  glassMagicMirrorSvg,
+  heroBubblesSvg,
 } from '../design-system';
 
 const MAX_ACCOUNT_LENGTH = 20;
 
+const HERO_PERSONAS = [
+  { id: 'fox', size: 150, left: -55, top: -2, rotate: -15 },
+  { id: 'star', size: 190, left: 50, top: 4, rotate: 0 },
+  { id: 'rocket', size: 180, left: 220, top: -20, rotate: -6 },
+  { id: 'crescent-moon', size: 140, left: 312, top: 14, rotate: 12 },
+  { id: 'arrow', size: 190, left: -60, top: 82, rotate: -12 },
+  { id: 'capybara', size: 170, left: 288, top: 102, rotate: 8 },
+  { id: 'octopus', size: 170, left: 82, top: 82, rotate: -6 },
+  { id: 'heart', size: 190, left: 190, top: 86, rotate: 10 },
+  { id: 'peach', size: 190, left: -44, top: 176, rotate: 0 },
+  { id: 'bluebird', size: 120, left: 326, top: 190, rotate: 0 },
+  { id: 'bear', size: 170, left: 94, top: 166, rotate: 4 },
+  { id: 'sun', size: 160, left: 222, top: 172, rotate: -10 },
+  { id: 'cube', size: 170, left: -22, top: 248, rotate: 6 },
+  { id: 'cheese-wedge', size: 170, left: 246, top: 248, rotate: -8 },
+  { id: 'avocado', size: 190, left: 104, top: 262, rotate: 0 },
+  { id: 'ladybug', size: 130, left: 326, top: 280, rotate: 0 },
+];
+
 /**
- * 01 歡迎與登入 (Figma node 65:718)
- * Follows Love Mirror Bubble Design System tokens, components, and local SVG assets.
+ * 01 歡迎與登入 (Figma node 93:1290)
+ * Follows updated Love Mirror Bubble Design System with deep indigo persona collage hero & pill CTA.
  */
 export function WelcomeLoginPage({ onAuthenticate }) {
   const navigate = useNavigate();
@@ -84,66 +102,65 @@ export function WelcomeLoginPage({ onAuthenticate }) {
   };
 
   return (
-    <SafeAreaLayout padded={false} contentClassName="pt-0 sm:safe-area-top">
-      {/* Top Aurora Hero Section (Figma node 65:733 - 65:745) */}
+    <SafeAreaLayout padded={false} contentClassName="pt-0">
+      {/* Top Deep-Indigo Persona Collage Hero (Figma node 96:2417 - 96:2580) */}
       <section
         aria-label="戀愛魔鏡泡泡歡迎視覺"
-        className="relative w-full bg-aurora overflow-hidden pt-12 pb-3 sm:pt-7"
+        className="relative w-full h-[470px] bg-hero-gradient overflow-hidden shrink-0"
       >
-        <div className="relative mx-auto w-full max-w-[402px] h-[358px]">
-          {/* Center Glass Magic Mirror Bubble */}
+        <div className="relative mx-auto w-full max-w-[402px] h-full">
+          {/* 16 Geometric Shape Personas Collage */}
+          {HERO_PERSONAS.map((item) => (
+            <div
+              key={item.id}
+              aria-hidden="true"
+              className="absolute pointer-events-none"
+              style={{
+                left: `${item.left}px`,
+                top: `${item.top}px`,
+                transform: item.rotate ? `rotate(${item.rotate}deg)` : undefined,
+              }}
+            >
+              <PersonaCanvas personaId={item.id} size={item.size} showDefaultOutfit={false} />
+            </div>
+          ))}
+
+          {/* Bottom Fade Gradient for Text Contrast */}
           <div
             aria-hidden="true"
-            className="absolute left-1/2 -translate-x-1/2 top-[17px] size-[256px] pointer-events-none"
-          >
-            <div className="absolute inset-[-3.91%_-11.72%_-19.53%_-11.72%]">
-              <img
-                src={glassMagicMirrorSvg}
-                alt=""
-                className="block size-full max-w-none"
-              />
-            </div>
-          </div>
+            className="absolute inset-x-0 bottom-0 h-[140px] bg-hero-fade pointer-events-none z-10"
+          />
 
-          {/* Center Persona: 04 green-apple · 共同成長型 */}
-          <div className="absolute left-1/2 -translate-x-1/2 top-[49px] z-10">
-            <PersonaCanvas personaId="green-apple" size={174} />
-          </div>
+          {/* Floating Bubbles & Sparkles Overlay */}
+          <img
+            src={heroBubblesSvg}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-x-[24px] top-[110px] w-[361px] h-auto pointer-events-none z-10"
+          />
 
-          {/* Bottom-left Persona: 01 cookie · 長期承諾型 */}
-          <div className="absolute left-[21px] top-[180px] z-10 max-[360px]:left-2 max-[360px]:scale-90">
-            <PersonaCanvas personaId="cookie" size={104} />
-          </div>
-
-          {/* Bottom-right Persona: 19 crescent-moon · 隱私界線型 */}
-          <div className="absolute right-[18px] top-[160px] z-10 max-[360px]:right-2 max-[360px]:scale-90">
-            <PersonaCanvas personaId="crescent-moon" size={106} />
-          </div>
-
-          {/* Title Pill & Tagline */}
-          <div className="absolute inset-x-0 bottom-0 z-20 flex flex-col items-center px-6">
-            <div className="bg-white rounded-pill min-h-[51px] px-7 flex items-center justify-center shadow-card">
-              <Heading level="display" className="tracking-tight whitespace-nowrap">
-                戀愛魔鏡泡泡
-              </Heading>
-            </div>
-            <Text variant="body" className="mt-1.5 text-center">
+          {/* Title & Tagline */}
+          <div className="absolute inset-x-0 bottom-[32px] z-20 flex flex-col items-center px-6 text-center">
+            <h1 className="font-display text-[40px] leading-[1.2] text-white tracking-wide whitespace-nowrap">
+              戀愛魔鏡泡泡
+            </h1>
+            <p className="mt-2 text-body font-normal text-[#e0e7ff] whitespace-nowrap">
               用客觀標籤，遇見同頻靈魂
-            </Text>
+            </p>
           </div>
         </div>
       </section>
 
-      {/* Login / Register Form Section (Figma node 65:746 - 65:766) */}
+      {/* Bottom Rounded Form Sheet (Figma node 96:2581 - 96:2590) */}
       <form
         onSubmit={handleSubmit}
         noValidate
-        className="flex-1 flex flex-col px-6 pt-6 pb-8"
+        className="relative z-20 -mt-[20px] flex-1 flex flex-col bg-canvas rounded-t-[28px] px-6 pt-8 pb-8"
       >
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3.5">
           <Input
             name="account"
-            label="帳號  ·  最多 20 字"
+            label="帳號 · 最多 20 字"
             placeholder="輸入你的帳號"
             value={account}
             onChange={handleAccountChange}
@@ -151,6 +168,7 @@ export function WelcomeLoginPage({ onAuthenticate }) {
             showCount
             autoComplete="username"
             error={errors.account}
+            inputClassName="h-[50px]"
           />
 
           <Input
@@ -162,6 +180,7 @@ export function WelcomeLoginPage({ onAuthenticate }) {
             onChange={handlePasswordChange}
             autoComplete="current-password"
             error={errors.password}
+            inputClassName="h-[50px]"
             rightAdornment={
               <button
                 type="button"
@@ -175,11 +194,11 @@ export function WelcomeLoginPage({ onAuthenticate }) {
           />
         </div>
 
-        <div className="mt-auto pt-14 flex flex-col items-center gap-2">
-          <Button type="submit" variant="primary" fullWidth loading={isSubmitting}>
+        <div className="mt-7 flex flex-col items-center gap-4">
+          <Button type="submit" variant="cta" fullWidth loading={isSubmitting}>
             登入 / 註冊帳號
           </Button>
-          <Text variant="micro" className="text-center">
+          <Text variant="caption" className="text-hint text-center">
             繼續即表示你已年滿 18 歲，並同意服務條款與隱私政策
           </Text>
         </div>

@@ -1,0 +1,14 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="59.1429" height="18" viewBox="0 0 59.1429 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Group">
+<path id="Vector" d="M16.7143 0H7.71429C3.4538 0 0 3.4538 0 7.71429V10.2857C0 14.5462 3.4538 18 7.71429 18H16.7143C20.9748 18 24.4286 14.5462 24.4286 10.2857V7.71429C24.4286 3.4538 20.9748 0 16.7143 0Z" fill="#161414"/>
+<path id="Vector_2" d="M51.4286 0H42.4286C38.1681 0 34.7143 3.4538 34.7143 7.71429V10.2857C34.7143 14.5462 38.1681 18 42.4286 18H51.4286C55.6891 18 59.1429 14.5462 59.1429 10.2857V7.71429C59.1429 3.4538 55.6891 0 51.4286 0Z" fill="#161414"/>
+<g id="Vector_3">
+<path d="M24.4286 5.14286H34.7143Z" fill="black"/>
+<path d="M24.4286 5.14286H34.7143" stroke-width="3.85714" stroke="#161414"/>
+</g>
+<g id="Vector_4" opacity="0.6">
+<path d="M5.14286 5.14286H14.1429Z" fill="black"/>
+<path d="M5.14286 5.14286H14.1429" stroke-width="2.57143" stroke-linecap="round" stroke="white"/>
+</g>
+</g>
+</svg>

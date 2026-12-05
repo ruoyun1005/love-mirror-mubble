@@ -2,7 +2,9 @@ import React from 'react';
 
 const VARIANT_CLASSES = {
   match: 'bg-white text-teal h-[30px] px-3.5 text-caption font-bold shadow-card',
-  unread: 'bg-red text-white min-w-[17px] h-[17px] px-1 text-micro font-normal',
+  primary: 'bg-primary text-white h-[30px] px-3 text-sub font-bold',
+  category: 'bg-white text-primary h-[30px] px-3 text-sub font-bold',
+  unread: 'bg-red text-white min-w-[18px] h-[18px] px-1 text-caption font-bold',
   aurora: 'bg-aurora text-primary h-[24px] px-2.5 text-caption font-bold',
   lavender: 'bg-lavender text-purple h-[24px] px-2.5 text-caption font-bold',
   mint: 'bg-mint text-teal h-[24px] px-2.5 text-caption font-bold',

@@ -15,6 +15,7 @@ export {
 export { PERSONAS, PERSONA_MAP, WARDROBE_ITEMS, getPersonaById } from './data/personas';
 export { CATALOG_ITEMS, WARDROBE_CATEGORIES } from './data/wardrobe';
 export { default as glassMagicMirrorSvg } from '../assets/illustrations/glass-magic-mirror.svg';
+export { default as heroBubblesSvg } from '../assets/illustrations/hero-bubbles.svg';
 
 // Components
 export { Button } from './components/Button';

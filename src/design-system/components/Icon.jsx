@@ -1,17 +1,23 @@
 import React from 'react';
+import backSvg from '../../assets/icons/back.svg';
 import bellSvg from '../../assets/icons/bell.svg';
+import cameraSvg from '../../assets/icons/camera.svg';
 import chatSvg from '../../assets/icons/chat.svg';
 import closeSvg from '../../assets/icons/close.svg';
 import homeSvg from '../../assets/icons/home.svg';
+import lockSvg from '../../assets/icons/lock.svg';
 import quizSvg from '../../assets/icons/quiz.svg';
 import shirtSvg from '../../assets/icons/shirt.svg';
 import userSvg from '../../assets/icons/user.svg';
 
 export const ICON_ASSETS = {
+  back: backSvg,
   bell: bellSvg,
+  camera: cameraSvg,
   chat: chatSvg,
   close: closeSvg,
   home: homeSvg,
+  lock: lockSvg,
   quiz: quizSvg,
   shirt: shirtSvg,
   user: userSvg,
@@ -52,36 +58,10 @@ export function Icon({ name, size = 22, label, className = '', ...props }) {
     );
   }
 
-  if (name === 'back') {
-    return (
-      <svg {...inlineIconProps} strokeWidth="2">
-        <polyline points="15 18 9 12 15 6" />
-      </svg>
-    );
-  }
-
   if (name === 'chevronDown') {
     return (
       <svg {...inlineIconProps} strokeWidth="1.8">
         <polyline points="6 9 12 15 18 9" />
-      </svg>
-    );
-  }
-
-  if (name === 'camera') {
-    return (
-      <svg {...inlineIconProps} strokeWidth="1.8">
-        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-        <circle cx="12" cy="13" r="4" />
-      </svg>
-    );
-  }
-
-  if (name === 'lock') {
-    return (
-      <svg {...inlineIconProps} strokeWidth="1.8">
-        <rect x="4" y="11" width="16" height="10" rx="2.5" />
-        <path d="M8 11V7a4 4 0 0 1 8 0v4" />
       </svg>
     );
   }

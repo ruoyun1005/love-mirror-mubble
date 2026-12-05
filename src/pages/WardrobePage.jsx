@@ -1,24 +1,23 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Button,
   CATALOG_ITEMS,
-  Card,
-  Chip,
   FloatingDock,
-  Heading,
   Icon,
   PersonaCanvas,
   SafeAreaLayout,
-  Text,
   WARDROBE_CATEGORIES,
+  getPersonaById,
 } from '../design-system';
 
 const WARDROBE_PERSONAS = [
-  { id: 'green-apple', name: '共同成長型', subtitle: '青蘋果的今日穿搭' },
-  { id: 'octopus', name: '平等共決型', subtitle: '小章魚的今日穿搭' },
-  { id: 'peach', name: '共享互助型', subtitle: '水蜜桃的今日穿搭' },
+  { id: 'green-apple', label: '共同成長型' },
+  { id: 'octopus', label: '平等共決型' },
+  { id: 'peach', label: '共享互助型' },
 ];
+
+const WARDROBE_ITEMS_LIST = CATALOG_ITEMS.filter((item) => item.inWardrobe || item.owned);
 
 const DOCK_ROUTES = {
   quiz: '/quiz',
@@ -29,43 +28,28 @@ const DOCK_ROUTES = {
 };
 
 /**
- * 12 魔法更衣室 (Figma node 65:2071)
+ * 12 魔法更衣室 (Figma node 93:2643)
  */
-export function WardrobePage({ coins = 280 }) {
+export function WardrobePage() {
   const navigate = useNavigate();
   const [selectedPersonaId, setSelectedPersonaId] = useState('green-apple');
-  const [selectedCategory, setSelectedCategory] = useState('all');
-  const [equippedIds, setEquippedIds] = useState(['indigo-knit-vest']);
+  const [selectedCategory, setSelectedCategory] = useState('全部');
+  const [equippedIds, setEquippedIds] = useState(() =>
+    WARDROBE_ITEMS_LIST.filter((i) => i.equippedByDefault).map((i) => i.id),
+  );
   const [savedNotice, setSavedNotice] = useState(false);
 
-  const activePersona =
-    WARDROBE_PERSONAS.find((p) => p.id === selectedPersonaId) || WARDROBE_PERSONAS[0];
+  const persona = getPersonaById(selectedPersonaId);
+  const filteredItems =
+    selectedCategory === '全部'
+      ? WARDROBE_ITEMS_LIST
+      : WARDROBE_ITEMS_LIST.filter((item) => item.category === selectedCategory);
 
-  const ownedItems = useMemo(() => {
-    return CATALOG_ITEMS.filter((item) => {
-      if (!item.owned) return false;
-      if (selectedCategory === 'all') return true;
-      return item.category === selectedCategory;
-    });
-  }, [selectedCategory]);
-
-  const toggleEquip = (item) => {
-    setEquippedIds((prev) => {
-      if (prev.includes(item.id)) {
-        return prev.filter((id) => id !== item.id);
-      }
-      // Replace any other item in the same layer category
-      const sameCategoryIds = CATALOG_ITEMS.filter(
-        (c) => c.category === item.category,
-      ).map((c) => c.id);
-      return [...prev.filter((id) => !sameCategoryIds.includes(id)), item.id];
-    });
-    setSavedNotice(false);
+  const toggleItem = (id) => {
+    setEquippedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
   };
-
-  const equippedTop = CATALOG_ITEMS.find(
-    (item) => item.category === 'top' && equippedIds.includes(item.id),
-  );
 
   const handleSave = () => {
     setSavedNotice(true);
@@ -74,7 +58,7 @@ export function WardrobePage({ coins = 280 }) {
 
   return (
     <SafeAreaLayout
-      contentClassName="pt-3 sm:safe-area-top gap-3"
+      contentClassName="pt-4 sm:safe-area-top gap-3"
       footer={
         <FloatingDock
           activeTab="wardrobe"
@@ -82,129 +66,125 @@ export function WardrobePage({ coins = 280 }) {
         />
       }
     >
-      {/* Header Row */}
-      <div className="flex items-center justify-between gap-2">
-        <Heading level="h2">魔法更衣室</Heading>
+      {/* Header: Title + Coins Pill */}
+      <header className="flex items-center justify-between gap-2 w-full">
+        <h1 className="font-display text-[29px] leading-tight text-ink">魔法更衣室</h1>
         <button
           type="button"
           onClick={() => navigate('/shop')}
-          className="inline-flex items-center gap-1.5 h-[28px] px-3.5 rounded-pill bg-peach text-caption font-bold text-ink hover:opacity-90 transition-opacity cursor-pointer tabular-nums"
+          className="inline-flex items-center gap-1.5 h-[34px] px-3.5 rounded-pill bg-[#fef3c7] text-[#92400e] text-[14px] font-bold hover:brightness-95 transition cursor-pointer"
         >
-          <span>◉</span>
-          <span>{coins}</span>
+          <span className="size-[16px] rounded-full bg-[#fbbf24] inline-block" aria-hidden="true" />
+          <span className="tabular-nums">280</span>
         </button>
-      </div>
+      </header>
 
-      {/* Persona Switcher Chips */}
+      {/* Persona Selector Pills */}
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-6 px-6">
-        {WARDROBE_PERSONAS.map((persona) => {
-          const isSelected = persona.id === selectedPersonaId;
+        {WARDROBE_PERSONAS.map((item) => {
+          const isActive = selectedPersonaId === item.id;
           return (
-            <Chip
-              key={persona.id}
-              variant={isSelected ? 'solid' : 'default'}
-              size="sm"
-              onClick={() => setSelectedPersonaId(persona.id)}
-              className="flex-1"
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setSelectedPersonaId(item.id)}
+              className={[
+                'h-[34px] px-4 rounded-pill text-sub font-bold whitespace-nowrap transition-colors cursor-pointer',
+                isActive ? 'bg-primary text-white' : 'bg-white text-muted hover:bg-aurora',
+              ].join(' ')}
             >
-              {persona.name}
-            </Chip>
+              {item.label}
+            </button>
           );
         })}
       </div>
 
-      {/* Dressed Avatar Stage */}
-      <div className="bg-lavender rounded-card px-5 pt-4 pb-4 flex flex-col items-center gap-2">
-        <PersonaCanvas
-          personaId={activePersona.id}
-          size={172}
-          showDefaultOutfit={false}
-          layers={{
-            top: equippedTop?.overlaySrc || null,
-          }}
-        />
-        <div className="w-full flex items-end justify-between gap-2 pt-1">
+      {/* Mint-to-Blue Preview Stage */}
+      <div
+        className="relative w-full h-[230px] rounded-[28px] overflow-hidden flex flex-col items-center justify-between p-4"
+        style={{
+          backgroundImage: 'linear-gradient(173deg, #dcfce7 7%, #e0f2fe 93%)',
+        }}
+      >
+        <div className="flex-1 flex items-center justify-center">
+          <PersonaCanvas personaId={persona.id} size={150} showDefaultOutfit={false} />
+        </div>
+
+        <div className="w-full flex items-end justify-between gap-2">
           <div>
-            <Heading level="h3">{activePersona.name}</Heading>
-            <Text variant="caption" className="text-muted">
-              {activePersona.subtitle}
-            </Text>
+            <p className="text-[18px] font-bold text-ink leading-tight">{persona.name}</p>
+            <p className="text-label text-muted mt-0.5">
+              {persona.shapeName}的今日穿搭
+            </p>
           </div>
-          <span className="inline-flex items-center justify-center h-[30px] px-3.5 rounded-pill bg-white text-caption font-bold text-primary shadow-card">
+          <button
+            type="button"
+            onClick={() => navigate('/shop')}
+            className="h-[34px] px-4 rounded-pill bg-white text-primary text-sub font-bold shadow-card hover:bg-aurora transition-colors cursor-pointer"
+          >
             專屬穿搭
-          </span>
+          </button>
         </div>
       </div>
 
-      {/* Category Filter Strip */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar -mx-6 px-6">
+      {/* Category Filter Pills (Dark Active) */}
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-6 px-6">
         {WARDROBE_CATEGORIES.map((cat) => {
-          const isSelected = cat.id === selectedCategory;
+          const isActive = selectedCategory === cat;
           return (
-            <Chip
-              key={cat.id}
-              variant={isSelected ? 'solid' : 'default'}
-              size="sm"
-              onClick={() => setSelectedCategory(cat.id)}
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setSelectedCategory(cat)}
+              className={[
+                'h-[34px] px-3.5 rounded-pill text-sub font-bold whitespace-nowrap transition-colors cursor-pointer',
+                isActive ? 'bg-ink text-white' : 'bg-white text-muted hover:bg-aurora',
+              ].join(' ')}
             >
-              {cat.label}
-            </Chip>
+              {cat}
+            </button>
           );
         })}
       </div>
 
-      {/* Owned Accessories Grid */}
+      {/* 3-Column Accessory Grid */}
       <div className="grid grid-cols-3 gap-2.5">
-        {ownedItems.map((item) => {
+        {filteredItems.map((item) => {
           const isEquipped = equippedIds.includes(item.id);
           return (
-            <Card
+            <button
               key={item.id}
-              padding="none"
-              interactive
-              onClick={() => toggleEquip(item)}
+              type="button"
+              onClick={() => toggleItem(item.id)}
               className={[
-                'relative p-3 flex flex-col items-center justify-between gap-2 min-h-[96px] rounded-button border-[1.5px]',
-                isEquipped ? 'border-primary' : 'border-transparent',
+                'relative h-[108px] rounded-[20px] bg-white flex flex-col items-center justify-center gap-2 p-2 transition-all cursor-pointer',
+                isEquipped
+                  ? 'border-2 border-primary shadow-card'
+                  : 'border-2 border-white hover:border-line',
               ].join(' ')}
             >
               {isEquipped && (
                 <span
                   aria-label="已穿戴"
-                  className="absolute top-2 right-2 size-5 rounded-pill bg-primary text-white inline-flex items-center justify-center"
+                  className="absolute top-2 right-2 size-[22px] rounded-full bg-primary text-white inline-flex items-center justify-center"
                 >
                   <Icon name="check" size={12} />
                 </span>
               )}
-
-              <div className="h-[44px] flex items-center justify-center">
-                {item.iconSrc ? (
-                  <img
-                    src={item.iconSrc}
-                    alt={item.name}
-                    className="h-[40px] w-auto object-contain"
-                  />
-                ) : (
-                  <Icon name={item.iconType || 'glasses'} size={36} className="text-muted" />
-                )}
-              </div>
-
-              <span
-                className={[
-                  'text-caption text-center truncate w-full',
-                  isEquipped ? 'font-bold text-ink' : 'font-normal text-ink',
-                ].join(' ')}
-              >
-                {item.name}
-              </span>
-            </Card>
+              <img
+                src={item.src}
+                alt={item.name}
+                className="h-[44px] w-auto max-w-[72px] object-contain"
+              />
+              <span className="text-sub font-bold text-ink">{item.name}</span>
+            </button>
           );
         })}
       </div>
 
       {/* Save CTA */}
-      <div className="pt-1">
-        <Button variant="primary" fullWidth onClick={handleSave}>
+      <div className="pt-1 pb-2">
+        <Button variant="cta" fullWidth onClick={handleSave}>
           {savedNotice ? '已儲存今日穿搭 ✓' : '確認儲存穿搭'}
         </Button>
       </div>

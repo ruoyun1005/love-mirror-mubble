@@ -1,6 +1,5 @@
-<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="22" height="22" viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="chat icon">
-<path id="Vector" d="M19.25 10.0833C19.25 14.6667 15.5833 17.4167 11 17.4167H5.5L2.75 20.1667V10.0833C2.75 5.5 6.41667 2.75 11 2.75C15.5833 2.75 19.25 5.5 19.25 10.0833Z" stroke-width="1.55833" stroke-linecap="round" stroke-linejoin="round" stroke="#4B5563"/>
-<path id="Vector_2" d="M7.33333 9.16667H14.6667M7.33333 12.8333H11.9167" stroke-width="1.55833" stroke-linecap="round" stroke-linejoin="round" stroke="#4B5563"/>
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="icon">
+<path id="Vector" d="M4 12C3.98429 10.4565 4.5521 8.95167 5.61507 7.71977C6.67805 6.48786 8.17657 5.59793 9.87748 5.18845C11.5784 4.77898 13.3863 4.87291 15.0198 5.45565C16.6534 6.03839 18.021 7.07724 18.9099 8.41056C19.7988 9.74389 20.1591 11.2969 19.9347 12.828C19.7103 14.359 18.9139 15.7823 17.6693 16.8762C16.4247 17.9702 14.8018 18.6735 13.053 18.8767C11.3043 19.08 9.5278 18.7717 8 18L4 20L5 16C4.27264 14.7973 3.92419 13.4035 4 12Z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke="#6B7280"/>
 </g>
 </svg>

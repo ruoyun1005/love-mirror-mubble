@@ -3,8 +3,12 @@ import React from 'react';
 const VARIANT_CLASSES = {
   primary:
     'bg-primary text-white hover:bg-primary-hover active:bg-primary-active shadow-none hover:shadow-primary',
+  cta:
+    'bg-primary text-white hover:bg-primary-hover active:translate-y-[2px] shadow-cta rounded-pill',
   secondary:
     'bg-white text-primary border border-line hover:bg-aurora active:bg-lavender/50',
+  muted:
+    'bg-[#f3f4f6] text-muted hover:bg-line/70 active:scale-[0.98] rounded-pill',
   ghost:
     'bg-transparent text-primary hover:bg-aurora active:bg-lavender/50',
   danger:
@@ -14,7 +18,9 @@ const VARIANT_CLASSES = {
 };
 
 const SIZE_CLASSES = {
+  lg: 'h-[54px] px-6 text-[17px] rounded-pill gap-2',
   md: 'h-[52px] px-5 text-body rounded-button gap-2',
+  pill: 'h-[48px] px-5 text-body rounded-pill gap-2',
   sm: 'h-[40px] px-4 text-sub rounded-input gap-1.5',
   icon: 'size-[52px] p-0 rounded-pill',
   iconSm: 'size-[40px] p-0 rounded-pill',
@@ -39,7 +45,7 @@ export function Button({
   children,
   ...props
 }) {
-  const resolvedSize = size || (variant === 'icon' ? 'icon' : 'md');
+  const resolvedSize = size || (variant === 'icon' ? 'icon' : variant === 'cta' ? 'lg' : 'md');
   const isDisabled = disabled || loading;
 
   return (

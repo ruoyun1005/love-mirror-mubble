@@ -1,13 +1,11 @@
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
-  Badge,
   Button,
   CalloutBox,
   Card,
   FloatingDock,
   Heading,
-  PersonaAvatar,
   PersonaCanvas,
   SafeAreaLayout,
   SegmentedControl,
@@ -20,6 +18,7 @@ const INITIAL_RECEIVED = [
     name: '安安',
     personaId: 'green-apple',
     personaName: '共同成長型',
+    avatarBg: 'bg-rose',
     matchScore: 96,
     time: '5 分鐘前',
     tagLabel: '關於你的「隱私界線型」',
@@ -30,6 +29,7 @@ const INITIAL_RECEIVED = [
     name: '阿澄',
     personaId: 'peach',
     personaName: '共享互助型',
+    avatarBg: 'bg-peach',
     matchScore: 92,
     time: '23 分鐘前',
     tagLabel: '關於你的「隱私界線型」',
@@ -42,15 +42,17 @@ const INITIAL_SENT = [
     id: 'ayang',
     name: '阿楊',
     personaId: 'crescent-moon',
+    avatarBg: 'bg-aurora',
     meta: '隱私界線型 · 剛剛',
     status: 'pending',
     statusLabel: '等待回覆',
-    message: '我也覺得相處保有各自空間很自在～\n你通常會怎麼安排一個人的週末？',
+    message: '我也覺得相處保有各自空間很自在～ 你通常會怎麼安排一個人的週末？',
   },
   {
     id: 'xiaoyan',
     name: '小言',
     personaId: 'cookie',
+    avatarBg: 'bg-rose',
     meta: '長期承諾型 · 昨天 18:30',
     status: 'accepted',
     statusLabel: '已同意',
@@ -60,12 +62,19 @@ const INITIAL_SENT = [
     id: 'xiaoyu',
     name: '小嶼',
     personaId: 'bluebird',
+    avatarBg: 'bg-aurora',
     meta: '個人自主型 · 11 月 30 日',
     status: 'unmatched',
     statusLabel: '未配對',
     message: '喜歡保留自己的節奏，也期待有一起分享的人。',
   },
 ];
+
+const SENT_STATUS_CLASSES = {
+  pending: 'bg-[#fef3c7] text-[#b45309]',
+  accepted: 'bg-[#ccfbf1] text-[#0f766e]',
+  unmatched: 'bg-[#f3f4f6] text-hint',
+};
 
 const DOCK_ROUTES = {
   quiz: '/quiz',
@@ -76,7 +85,7 @@ const DOCK_ROUTES = {
 };
 
 /**
- * 05 配對邀請匣 (node 65:1144) & 15 已送出邀請 (node 65:2632)
+ * 05 配對邀請匣 (Figma node 93:1716) & 15 已送出邀請 (Figma node 93:3204)
  */
 export function InvitesPage({ defaultTab }) {
   const navigate = useNavigate();
@@ -86,7 +95,13 @@ export function InvitesPage({ defaultTab }) {
 
   const [activeTab, setActiveTab] = useState(resolvedInitialTab);
   const [receivedList, setReceivedList] = useState(INITIAL_RECEIVED);
-  const [sentList] = useState(INITIAL_SENT);
+  const [sentList] = useState(() => {
+    const newInvite = location.state?.newInvite;
+    if (newInvite && !INITIAL_SENT.some((item) => item.id === newInvite.id)) {
+      return [newInvite, ...INITIAL_SENT];
+    }
+    return INITIAL_SENT;
+  });
 
   const handleTabChange = (nextTab) => {
     setActiveTab(nextTab);
@@ -99,23 +114,37 @@ export function InvitesPage({ defaultTab }) {
 
   const handleAccept = (invite) => {
     setReceivedList((prev) => prev.filter((item) => item.id !== invite.id));
-    navigate('/chat');
+    navigate('/match-success', {
+      state: {
+        match: {
+          id: invite.id,
+          name: invite.name,
+          myPersonaId: 'crescent-moon',
+          myPersonaName: '隱私界線型',
+          partnerPersonaId: invite.personaId,
+          partnerPersonaName: invite.personaName,
+          matchScore: invite.matchScore,
+        },
+      },
+    });
   };
 
   return (
     <SafeAreaLayout
-      contentClassName="pt-3 sm:safe-area-top gap-4"
+      contentClassName="pt-4 sm:safe-area-top gap-4"
       footer={
         <FloatingDock
-          activeTab="explore"
+          activeTab="chat"
           onSelect={(tabId) => navigate(DOCK_ROUTES[tabId] || '/explore')}
         />
       }
     >
       {/* Header */}
-      <div className="flex flex-col gap-1.5">
-        <Heading level="h1">配對邀請匣</Heading>
-        <Text variant="sub">每一份好奇，都是靠近的開始。</Text>
+      <div className="flex flex-col gap-1">
+        <h1 className="font-display text-[27px] leading-tight text-ink">配對邀請匣</h1>
+        <Text variant="sub" className="text-muted">
+          每一份好奇，都是靠近的開始。
+        </Text>
       </div>
 
       {/* Segmented Tabs */}
@@ -132,8 +161,8 @@ export function InvitesPage({ defaultTab }) {
       {activeTab === 'received' ? (
         <div className="flex flex-col gap-4">
           {receivedList.length === 0 ? (
-            <Card className="py-10 flex flex-col items-center text-center gap-2">
-              <PersonaCanvas personaId="star" size={84} />
+            <Card className="py-10 flex flex-col items-center text-center gap-2 rounded-[24px]">
+              <PersonaCanvas personaId="star" size={84} showDefaultOutfit={false} />
               <Heading level="h3">目前沒有待回覆的邀請</Heading>
               <Text variant="sub">去探索頁面看看更多同頻靈魂吧！</Text>
               <Button
@@ -147,16 +176,27 @@ export function InvitesPage({ defaultTab }) {
             </Card>
           ) : (
             receivedList.map((invite) => (
-              <Card key={invite.id} padding="sm" className="flex flex-col gap-3.5">
-                <div className="flex items-start gap-2.5">
-                  <PersonaAvatar personaId={invite.personaId} size="md" />
-                  <div className="min-w-0 flex-1 pt-1">
+              <Card
+                key={invite.id}
+                padding="md"
+                className="flex flex-col gap-3.5 rounded-[24px] shadow-card"
+              >
+                <div className="flex items-center gap-3">
+                  <div
+                    className={[
+                      'size-[56px] rounded-[18px] flex items-center justify-center shrink-0',
+                      invite.avatarBg || 'bg-aurora',
+                    ].join(' ')}
+                  >
+                    <PersonaCanvas personaId={invite.personaId} size={46} showDefaultOutfit={false} />
+                  </div>
+                  <div className="min-w-0 flex-1">
                     <Heading level="h3">{invite.name}</Heading>
-                    <Text variant="caption" className="text-muted mt-0.5">
-                      {invite.personaName} &nbsp;·&nbsp; 契合度 {invite.matchScore}%
+                    <Text variant="sub" className="text-hint mt-0.5">
+                      {invite.personaName} · 契合度 {invite.matchScore}%
                     </Text>
                   </div>
-                  <Text variant="caption" className="pt-2 shrink-0">
+                  <Text variant="caption" className="text-hint shrink-0 self-start pt-1">
                     {invite.time}
                   </Text>
                 </div>
@@ -165,18 +205,20 @@ export function InvitesPage({ defaultTab }) {
 
                 <div className="flex items-center gap-2.5">
                   <Button
-                    variant="secondary"
+                    variant="muted"
+                    size="pill"
                     onClick={() => handleDecline(invite.id)}
-                    className="w-[76px] shrink-0"
+                    className="w-[100px] shrink-0"
                   >
                     婉拒
                   </Button>
                   <Button
                     variant="primary"
+                    size="pill"
                     fullWidth
                     onClick={() => handleAccept(invite)}
                   >
-                    同意並解鎖聊天室
+                    接受，開啟聊天室
                   </Button>
                 </div>
               </Card>
@@ -195,45 +237,47 @@ export function InvitesPage({ defaultTab }) {
                   ? () => navigate(`/chat/${invite.id}`)
                   : undefined
               }
-              className="flex flex-col gap-3"
+              className="flex flex-col gap-3 rounded-[24px] shadow-card"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-3 min-w-0">
-                  <PersonaCanvas personaId={invite.personaId} size={52} />
+                  <div
+                    className={[
+                      'size-[52px] rounded-[16px] flex items-center justify-center shrink-0',
+                      invite.avatarBg || 'bg-aurora',
+                    ].join(' ')}
+                  >
+                    <PersonaCanvas personaId={invite.personaId} size={42} showDefaultOutfit={false} />
+                  </div>
                   <div className="min-w-0">
                     <Heading level="h3" className="truncate">
                       {invite.name}
                     </Heading>
-                    <Text variant="caption" className="truncate">
+                    <Text variant="caption" className="text-hint truncate">
                       {invite.meta}
                     </Text>
                   </div>
                 </div>
 
-                {invite.status === 'pending' && (
-                  <Badge variant="lavender" className="h-[28px] px-3.5">
-                    {invite.statusLabel}
-                  </Badge>
-                )}
-                {invite.status === 'accepted' && (
-                  <Badge variant="mint" className="h-[28px] px-3.5">
-                    {invite.statusLabel}
-                  </Badge>
-                )}
-                {invite.status === 'unmatched' && (
-                  <span className="inline-flex items-center justify-center h-[28px] px-3.5 rounded-pill bg-line text-caption font-bold text-hint whitespace-nowrap">
-                    {invite.statusLabel}
-                  </span>
-                )}
+                <span
+                  className={[
+                    'inline-flex items-center justify-center h-[28px] px-3.5 rounded-pill text-caption font-bold whitespace-nowrap',
+                    SENT_STATUS_CLASSES[invite.status] || SENT_STATUS_CLASSES.unmatched,
+                  ].join(' ')}
+                >
+                  {invite.statusLabel}
+                </span>
               </div>
 
-              <Text variant="sub" className="text-ink whitespace-pre-line">
-                {invite.message}
-              </Text>
+              <div className="border-l-2 border-line pl-3">
+                <Text variant="sub" className="text-muted whitespace-pre-line leading-relaxed">
+                  {invite.message}
+                </Text>
+              </div>
             </Card>
           ))}
 
-          <Text variant="caption" className="text-center pt-1 pb-2">
+          <Text variant="caption" className="text-hint text-center pt-2 pb-2">
             邀請只會通知一次，留一點空間給彼此。
           </Text>
         </div>

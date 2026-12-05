@@ -3,10 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import {
   BottomSheet,
   Button,
-  Card,
   Chip,
   FloatingDock,
-  Heading,
   Icon,
   PERSONAS,
   PersonaCanvas,
@@ -22,6 +20,14 @@ const DEFAULT_UNLOCKED_IDS = [
   'crescent-moon',
 ];
 
+const UNLOCKED_BG_BY_ID = {
+  'green-apple': 'bg-rose/70',
+  octopus: 'bg-blue/70',
+  peach: 'bg-peach/80',
+  capybara: 'bg-mint/70',
+  'crescent-moon': 'bg-lavender/80',
+};
+
 const DOCK_ROUTES = {
   quiz: '/quiz',
   chat: '/chat',
@@ -31,7 +37,7 @@ const DOCK_ROUTES = {
 };
 
 /**
- * 09 二十人格圖鑑 (Figma node 65:1624)
+ * 09 二十人格圖鑑 (Figma node 93:2196)
  */
 export function PersonasEncyclopediaPage({ unlockedIds = DEFAULT_UNLOCKED_IDS }) {
   const navigate = useNavigate();
@@ -43,7 +49,7 @@ export function PersonasEncyclopediaPage({ unlockedIds = DEFAULT_UNLOCKED_IDS })
 
   return (
     <SafeAreaLayout
-      contentClassName="pt-3 sm:safe-area-top gap-3"
+      contentClassName="pt-4 sm:safe-area-top gap-3"
       footer={
         <FloatingDock
           activeTab="quiz"
@@ -53,57 +59,72 @@ export function PersonasEncyclopediaPage({ unlockedIds = DEFAULT_UNLOCKED_IDS })
     >
       {/* Header */}
       <div className="flex flex-col gap-1">
-        <Heading level="h1">你的同頻宇宙</Heading>
-        <Text variant="sub">20 種角色，收藏每一個真實的自己。</Text>
+        <h1 className="font-display text-[27px] leading-tight text-ink">你的同頻宇宙</h1>
+        <Text variant="sub" className="text-muted">
+          20 種角色，收藏每一個真實的自己。
+        </Text>
       </div>
 
       {/* Unlock Counter Row */}
       <div className="flex items-center gap-3 pt-1">
-        <Chip variant="solid" size="sm">
+        <Chip variant="solid" size="md" className="h-[32px]">
           已解鎖 {unlockedIds.length} / {PERSONAS.length}
         </Chip>
-        <Text variant="caption">淡色角色完成對應測驗後解鎖</Text>
+        <Text variant="caption" className="text-hint">
+          淡色角色完成對應測驗後解鎖
+        </Text>
       </div>
 
       {/* 4-Column 20 Personas Grid */}
-      <div className="grid grid-cols-4 gap-2.5 pt-1">
+      <div className="grid grid-cols-4 gap-x-2.5 gap-y-3.5 pt-1">
         {PERSONAS.map((persona) => {
           const unlocked = unlockedIds.includes(persona.id);
+          const tileBg = unlocked
+            ? UNLOCKED_BG_BY_ID[persona.id] || 'bg-aurora'
+            : 'bg-white/90';
+
           return (
-            <Card
+            <button
               key={persona.id}
-              padding="none"
-              interactive
+              type="button"
               onClick={() => setSelectedPersona(persona)}
-              className="relative p-2 pt-2.5 flex flex-col items-center gap-1 rounded-button"
+              className="flex flex-col items-center gap-1.5 cursor-pointer group focus-visible:outline-2 focus-visible:outline-primary rounded-[20px]"
             >
-              {unlocked && (
-                <span
-                  aria-label="已解鎖"
-                  className="absolute top-1.5 right-1.5 size-4 rounded-pill bg-teal text-white inline-flex items-center justify-center"
-                >
-                  <Icon name="check" size={10} />
-                </span>
-              )}
-              <PersonaCanvas
-                personaId={persona.id}
-                size={60}
-                className={unlocked ? 'opacity-100' : 'opacity-30'}
-              />
+              <div
+                className={[
+                  'relative w-full aspect-square rounded-[20px] flex items-center justify-center transition-transform duration-150 group-hover:scale-[1.03]',
+                  tileBg,
+                ].join(' ')}
+              >
+                {unlocked && (
+                  <span
+                    aria-label="已解鎖"
+                    className="absolute top-1.5 right-1.5 size-[18px] rounded-full bg-teal text-white inline-flex items-center justify-center shadow-xs"
+                  >
+                    <Icon name="check" size={11} />
+                  </span>
+                )}
+                <PersonaCanvas
+                  personaId={persona.id}
+                  size={56}
+                  showDefaultOutfit={false}
+                  className={unlocked ? 'opacity-100' : 'opacity-45'}
+                />
+              </div>
               <span
                 className={[
-                  'text-micro text-center truncate w-full',
+                  'text-caption text-center truncate w-full',
                   unlocked ? 'font-bold text-ink' : 'font-normal text-hint',
                 ].join(' ')}
               >
                 {persona.name}
               </span>
-            </Card>
+            </button>
           );
         })}
       </div>
 
-      <Text variant="caption" className="text-center pt-2 pb-1">
+      <Text variant="caption" className="text-hint text-center pt-2 pb-1">
         完成測驗，就能把角色帶進你的更衣室。
       </Text>
 
@@ -114,42 +135,37 @@ export function PersonasEncyclopediaPage({ unlockedIds = DEFAULT_UNLOCKED_IDS })
         title={selectedPersona?.name}
         subtitle={
           selectedPersona
-            ? `${selectedPersona.code} / ${selectedPersona.id} · ${
+            ? `${selectedPersona.code} · ${selectedPersona.shapeName} · ${
                 isSelectedUnlocked ? '已解鎖角色' : '尚未解鎖'
               }`
             : ''
         }
       >
         {selectedPersona && (
-          <div className="flex flex-col items-center gap-4 pt-2">
-            <PersonaCanvas
-              personaId={selectedPersona.id}
-              size={140}
-              className={isSelectedUnlocked ? 'opacity-100' : 'opacity-40'}
-            />
-            {isSelectedUnlocked ? (
-              <Button
-                variant="primary"
-                fullWidth
-                onClick={() => {
-                  setSelectedPersona(null);
-                  navigate('/wardrobe');
-                }}
-              >
-                帶進魔法更衣室穿搭
-              </Button>
-            ) : (
-              <Button
-                variant="secondary"
-                fullWidth
-                onClick={() => {
-                  setSelectedPersona(null);
-                  navigate('/quiz');
-                }}
-              >
-                前往心理測驗解鎖
-              </Button>
-            )}
+          <div className="flex flex-col items-center text-center gap-4 pt-2">
+            <div className="size-[140px] rounded-[28px] bg-aurora flex items-center justify-center">
+              <PersonaCanvas
+                personaId={selectedPersona.id}
+                size={112}
+                showDefaultOutfit={false}
+                className={isSelectedUnlocked ? 'opacity-100' : 'opacity-50'}
+              />
+            </div>
+            <Text variant="sub" className="text-muted">
+              {isSelectedUnlocked
+                ? '你已解鎖此角色，可以帶進魔法更衣室自由搭配造型。'
+                : '完成對應的價值觀心理測驗即可解鎖此角色。'}
+            </Text>
+            <Button
+              variant="cta"
+              fullWidth
+              onClick={() => {
+                setSelectedPersona(null);
+                navigate(isSelectedUnlocked ? '/wardrobe' : '/quiz');
+              }}
+            >
+              {isSelectedUnlocked ? '帶進魔法更衣室' : '前往心理測驗'}
+            </Button>
           </div>
         )}
       </BottomSheet>
