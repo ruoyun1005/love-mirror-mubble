@@ -13,7 +13,14 @@ export {
 
 // Data & Assets
 export { PERSONAS, PERSONA_MAP, WARDROBE_ITEMS, getPersonaById } from './data/personas';
-export { CATALOG_ITEMS, WARDROBE_CATEGORIES } from './data/wardrobe';
+export {
+  CATALOG_ITEMS,
+  WARDROBE_CATEGORIES,
+  ACCESSORY_MAP,
+  ACCESSORY_BY_NAME,
+  getAccessory,
+} from './data/wardrobe';
+export { default as anchorsData } from './data/anchors.json';
 export { default as glassMagicMirrorSvg } from '../assets/illustrations/glass-magic-mirror.svg';
 export { default as heroBubblesSvg } from '../assets/illustrations/hero-bubbles.svg';
 
@@ -28,6 +35,7 @@ export { BottomSheet } from './components/BottomSheet';
 export { Card, CardStage, BannerCard } from './components/Card';
 export { CalloutBox } from './components/CalloutBox';
 export { SegmentedControl } from './components/SegmentedControl';
+export { Character } from './components/Character';
 export { PersonaCanvas } from './components/PersonaCanvas';
 export { PersonaAvatar } from './components/PersonaAvatar';
 export { Icon, ICON_ASSETS } from './components/Icon';

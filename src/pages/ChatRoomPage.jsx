@@ -115,27 +115,31 @@ export function ChatRoomPage() {
           </span>
         </div>
 
-        {messages.map((msg, idx) => {
+        {messages.map((msg) => {
           const isMe = msg.sender === 'me';
-          const isLastPartner = !isMe && idx === messages.length - 1;
+
+          if (isMe) {
+            return (
+              <div key={msg.id} className="flex flex-col items-end">
+                <div className="max-w-[78%] px-4 py-3 text-body leading-relaxed bg-primary text-white rounded-[22px] rounded-br-[6px]">
+                  {msg.text}
+                </div>
+                <span className="text-caption text-hint mt-1 px-1 tabular-nums">{msg.time}</span>
+              </div>
+            );
+          }
+
           return (
-            <div key={msg.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
-              <span className="text-caption text-hint mb-1 px-1 tabular-nums">{msg.time}</span>
-              <div
-                className={[
-                  'max-w-[78%] px-4 py-3 text-body leading-relaxed',
-                  isMe
-                    ? 'bg-primary text-white rounded-[22px] rounded-br-[6px]'
-                    : 'bg-white text-ink rounded-[22px] rounded-bl-[6px] shadow-card',
-                ].join(' ')}
-              >
+            <div key={msg.id} className="flex items-end gap-2">
+              <div className="shrink-0 self-center">
+                <PersonaCanvas personaId={chat.personaId} size={36} showDefaultOutfit={false} />
+              </div>
+              <div className="max-w-[70%] px-4 py-3 text-body leading-relaxed bg-white text-ink rounded-[22px] rounded-bl-[6px] shadow-card">
                 {msg.text}
               </div>
-              {isLastPartner && (
-                <div className="mt-2 ml-1">
-                  <PersonaCanvas personaId={chat.personaId} size={32} showDefaultOutfit={false} />
-                </div>
-              )}
+              <span className="text-caption text-hint whitespace-nowrap shrink-0 pb-0.5 tabular-nums">
+                {msg.time}
+              </span>
             </div>
           );
         })}

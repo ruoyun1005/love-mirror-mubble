@@ -3,21 +3,28 @@ import { useNavigate } from 'react-router-dom';
 import {
   Button,
   CATALOG_ITEMS,
+  Character,
   FloatingDock,
   Icon,
-  PersonaCanvas,
   SafeAreaLayout,
   WARDROBE_CATEGORIES,
   getPersonaById,
 } from '../design-system';
 
 const WARDROBE_PERSONAS = [
-  { id: 'green-apple', label: '共同成長型' },
-  { id: 'octopus', label: '平等共決型' },
-  { id: 'peach', label: '共享互助型' },
+  { id: 'pebbles', personaId: 'green-apple', label: '共同成長型' },
+  { id: 'square', personaId: 'octopus', label: '平等共決型' },
+  { id: 'flower', personaId: 'peach', label: '共享互助型' },
+  { id: 'chain', personaId: 'capybara', label: '家庭連結型' },
+  { id: 'fan', personaId: 'crescent-moon', label: '隱私界線型' },
 ];
 
-const WARDROBE_ITEMS_LIST = CATALOG_ITEMS.filter((item) => item.inWardrobe || item.owned);
+const DEFAULT_OUTFIT = {
+  hat: 'straw-hat',
+  eyes: 'round-glasses',
+  shoes: 'canvas-shoes',
+  hand: 'camera-prop',
+};
 
 const DOCK_ROUTES = {
   quiz: '/quiz',
@@ -27,31 +34,86 @@ const DOCK_ROUTES = {
   profile: '/profile',
 };
 
+function AccessoryThumb({ item }) {
+  if (item.layers) {
+    return (
+      <div className="relative h-[44px] w-[64px]">
+        {item.layers.map((layer, idx) => (
+          <div
+            key={idx}
+            className="absolute flex items-center justify-center"
+            style={{ inset: layer.inset }}
+          >
+            <img
+              src={layer.src}
+              alt=""
+              className="block size-full max-w-none object-contain"
+              style={layer.rotate ? { transform: `rotate(${layer.rotate}deg)` } : undefined}
+            />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={item.src}
+      alt={item.name}
+      className="h-[44px] w-auto max-w-[72px] object-contain"
+      style={item.artRotate ? { transform: `rotate(${item.artRotate}deg)` } : undefined}
+    />
+  );
+}
+
 /**
- * 12 魔法更衣室 (Figma node 93:2643)
+ * 12 魔法更衣室 (Figma node 93:2643 & 136:4331 anchors.json)
  */
 export function WardrobePage() {
   const navigate = useNavigate();
-  const [selectedPersonaId, setSelectedPersonaId] = useState('green-apple');
+  const [selectedCharacterId, setSelectedCharacterId] = useState('pebbles');
   const [selectedCategory, setSelectedCategory] = useState('全部');
-  const [equippedIds, setEquippedIds] = useState(() =>
-    WARDROBE_ITEMS_LIST.filter((i) => i.equippedByDefault).map((i) => i.id),
-  );
+  const [outfitsByChar, setOutfitsByChar] = useState(() => {
+    try {
+      const saved = localStorage.getItem('loveBubbleOutfits');
+      if (saved) return JSON.parse(saved);
+    } catch {
+      // ignore storage errors
+    }
+    return { pebbles: DEFAULT_OUTFIT };
+  });
   const [savedNotice, setSavedNotice] = useState(false);
 
-  const persona = getPersonaById(selectedPersonaId);
+  const activeEntry =
+    WARDROBE_PERSONAS.find((p) => p.id === selectedCharacterId) || WARDROBE_PERSONAS[0];
+  const persona = getPersonaById(activeEntry.personaId);
+  const currentOutfit = outfitsByChar[selectedCharacterId] || {};
+
   const filteredItems =
     selectedCategory === '全部'
-      ? WARDROBE_ITEMS_LIST
-      : WARDROBE_ITEMS_LIST.filter((item) => item.category === selectedCategory);
+      ? CATALOG_ITEMS
+      : CATALOG_ITEMS.filter((item) => item.category === selectedCategory);
 
-  const toggleItem = (id) => {
-    setEquippedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
+  const toggleItem = (item) => {
+    const slotKey = item.outfitKey;
+    setOutfitsByChar((prev) => {
+      const prevOutfit = prev[selectedCharacterId] || {};
+      const nextOutfit = { ...prevOutfit };
+      if (nextOutfit[slotKey] === item.id) {
+        delete nextOutfit[slotKey];
+      } else {
+        nextOutfit[slotKey] = item.id;
+      }
+      return { ...prev, [selectedCharacterId]: nextOutfit };
+    });
   };
 
   const handleSave = () => {
+    try {
+      localStorage.setItem('loveBubbleOutfits', JSON.stringify(outfitsByChar));
+    } catch {
+      // ignore storage errors
+    }
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 2000);
   };
@@ -82,12 +144,12 @@ export function WardrobePage() {
       {/* Persona Selector Pills */}
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-6 px-6">
         {WARDROBE_PERSONAS.map((item) => {
-          const isActive = selectedPersonaId === item.id;
+          const isActive = selectedCharacterId === item.id;
           return (
             <button
               key={item.id}
               type="button"
-              onClick={() => setSelectedPersonaId(item.id)}
+              onClick={() => setSelectedCharacterId(item.id)}
               className={[
                 'h-[34px] px-4 rounded-pill text-sub font-bold whitespace-nowrap transition-colors cursor-pointer',
                 isActive ? 'bg-primary text-white' : 'bg-white text-muted hover:bg-aurora',
@@ -99,23 +161,21 @@ export function WardrobePage() {
         })}
       </div>
 
-      {/* Mint-to-Blue Preview Stage */}
+      {/* Mint-to-Blue Live <Character /> Preview Stage */}
       <div
-        className="relative w-full h-[230px] rounded-[28px] overflow-hidden flex flex-col items-center justify-between p-4"
+        className="relative w-full h-[240px] rounded-[28px] overflow-hidden flex flex-col items-center justify-between p-4"
         style={{
           backgroundImage: 'linear-gradient(173deg, #dcfce7 7%, #e0f2fe 93%)',
         }}
       >
         <div className="flex-1 flex items-center justify-center">
-          <PersonaCanvas personaId={persona.id} size={150} showDefaultOutfit={false} />
+          <Character id={selectedCharacterId} outfit={currentOutfit} size={156} />
         </div>
 
         <div className="w-full flex items-end justify-between gap-2">
           <div>
             <p className="text-[18px] font-bold text-ink leading-tight">{persona.name}</p>
-            <p className="text-label text-muted mt-0.5">
-              {persona.shapeName}的今日穿搭
-            </p>
+            <p className="text-label text-muted mt-0.5">{persona.shapeName}的今日穿搭</p>
           </div>
           <button
             type="button"
@@ -150,12 +210,12 @@ export function WardrobePage() {
       {/* 3-Column Accessory Grid */}
       <div className="grid grid-cols-3 gap-2.5">
         {filteredItems.map((item) => {
-          const isEquipped = equippedIds.includes(item.id);
+          const isEquipped = currentOutfit[item.outfitKey] === item.id;
           return (
             <button
               key={item.id}
               type="button"
-              onClick={() => toggleItem(item.id)}
+              onClick={() => toggleItem(item)}
               className={[
                 'relative h-[108px] rounded-[20px] bg-white flex flex-col items-center justify-center gap-2 p-2 transition-all cursor-pointer',
                 isEquipped
@@ -171,11 +231,7 @@ export function WardrobePage() {
                   <Icon name="check" size={12} />
                 </span>
               )}
-              <img
-                src={item.src}
-                alt={item.name}
-                className="h-[44px] w-auto max-w-[72px] object-contain"
-              />
+              <AccessoryThumb item={item} />
               <span className="text-sub font-bold text-ink">{item.name}</span>
             </button>
           );

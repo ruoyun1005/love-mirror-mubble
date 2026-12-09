@@ -9,11 +9,6 @@ import {
   WARDROBE_CATEGORIES,
 } from '../design-system';
 
-const SHOP_ITEM_IDS = ['straw-hat', 'beanie', 'sunglasses', 'striped-scarf', 'guitar', 'daisy'];
-const SHOP_ITEMS = SHOP_ITEM_IDS.map((id) => CATALOG_ITEMS.find((item) => item.id === id)).filter(
-  Boolean,
-);
-
 const DOCK_ROUTES = {
   quiz: '/quiz',
   chat: '/chat',
@@ -22,21 +17,53 @@ const DOCK_ROUTES = {
   profile: '/profile',
 };
 
+function ShopItemThumb({ item }) {
+  if (item.layers) {
+    return (
+      <div className="relative h-[44px] w-[64px]">
+        {item.layers.map((layer, idx) => (
+          <div
+            key={idx}
+            className="absolute flex items-center justify-center"
+            style={{ inset: layer.inset }}
+          >
+            <img
+              src={layer.src}
+              alt=""
+              className="block size-full max-w-none object-contain"
+              style={layer.rotate ? { transform: `rotate(${layer.rotate}deg)` } : undefined}
+            />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={item.src}
+      alt={item.name}
+      className="h-[42px] w-auto max-w-[72px] object-contain"
+      style={item.artRotate ? { transform: `rotate(${item.artRotate}deg)` } : undefined}
+    />
+  );
+}
+
 /**
- * 13 泡泡造型商店 (Figma node 93:2814)
+ * 13 泡泡造型商店 (Figma node 93:2814 & 136:4331 catalog)
  */
 export function ShopPage() {
   const navigate = useNavigate();
   const [coins, setCoins] = useState(280);
   const [selectedCategory, setSelectedCategory] = useState('全部');
   const [ownedIds, setOwnedIds] = useState(() =>
-    SHOP_ITEMS.filter((i) => i.owned).map((i) => i.id),
+    CATALOG_ITEMS.filter((i) => i.owned).map((i) => i.id),
   );
 
   const filteredItems =
     selectedCategory === '全部'
-      ? SHOP_ITEMS
-      : SHOP_ITEMS.filter((item) => item.category === selectedCategory);
+      ? CATALOG_ITEMS
+      : CATALOG_ITEMS.filter((item) => item.category === selectedCategory);
 
   const handleBuy = (item) => {
     if (ownedIds.includes(item.id) || coins < item.price) return;
@@ -119,11 +146,7 @@ export function ShopPage() {
               className="h-[138px] rounded-[20px] bg-white p-2.5 flex flex-col items-center justify-between shadow-card"
             >
               <div className="h-[48px] flex items-center justify-center">
-                <img
-                  src={item.src}
-                  alt={item.name}
-                  className="h-[42px] w-auto max-w-[72px] object-contain"
-                />
+                <ShopItemThumb item={item} />
               </div>
               <p className="text-sub font-bold text-ink">{item.name}</p>
 

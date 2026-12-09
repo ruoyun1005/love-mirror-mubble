@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Card,
+  Character,
   FloatingDock,
   Icon,
   PersonaCanvas,
@@ -56,6 +57,15 @@ export function ProfilePage() {
   const navigate = useNavigate();
   const [coins, setCoins] = useState(280);
   const [achievements, setAchievements] = useState(INITIAL_ACHIEVEMENTS);
+  const [savedOutfit] = useState(() => {
+    try {
+      const raw = localStorage.getItem('loveBubbleOutfits');
+      if (raw) return JSON.parse(raw)?.pebbles || null;
+    } catch {
+      // ignore storage errors
+    }
+    return null;
+  });
 
   const handleClaim = (id) => {
     const target = achievements.find((a) => a.id === id);
@@ -95,7 +105,7 @@ export function ProfilePage() {
           backgroundImage: 'linear-gradient(135deg, #dcfce7 0%, #eef2ff 55%, #ede9fe 100%)',
         }}
       >
-        <PersonaCanvas personaId="green-apple" size={88} showDefaultOutfit={false} />
+        <Character id="pebbles" outfit={savedOutfit} size={88} />
         <div className="min-w-0 flex-1">
           <h2 className="text-[22px] font-bold text-ink leading-tight">小沐</h2>
           <p className="text-sub text-muted mt-0.5">23 歲 · 台北市</p>
