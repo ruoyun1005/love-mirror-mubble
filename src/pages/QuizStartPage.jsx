@@ -2,13 +2,15 @@ import React from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Button,
+  Card,
+  Heading,
   Icon,
   PersonaCanvas,
   SafeAreaLayout,
   Text,
   getPersonaById,
 } from '../design-system';
-import { VALUE_QUIZZES } from './QuizOverviewPage';
+import { useQuizDetail } from '../hooks/useQuizDetail';
 
 const QUIZ_NOTES = [
   '跟著直覺選，沒有標準答案',
@@ -22,7 +24,37 @@ const QUIZ_NOTES = [
 export function QuizStartPage() {
   const navigate = useNavigate();
   const { quizId = 'intimacy' } = useParams();
-  const quiz = VALUE_QUIZZES.find((q) => q.id === quizId) || VALUE_QUIZZES[0];
+  const { status, quiz, error, reload } = useQuizDetail(quizId);
+
+  if (status === 'loading') {
+    return (
+      <SafeAreaLayout contentClassName="pt-8 items-center justify-center gap-3">
+        <PersonaCanvas personaId="star" size={88} showDefaultOutfit={false} />
+        <Text variant="sub">載入測驗資訊中…</Text>
+      </SafeAreaLayout>
+    );
+  }
+
+  if (status === 'error' || !quiz) {
+    return (
+      <SafeAreaLayout contentClassName="pt-12">
+        <Card className="py-10 flex flex-col items-center text-center gap-3 rounded-[24px]">
+          <PersonaCanvas personaId="star" size={84} showDefaultOutfit={false} />
+          <Heading level="h3">無法載入測驗</Heading>
+          <Text variant="sub">{error || '找不到這份測驗'}</Text>
+          <div className="flex gap-2 mt-1">
+            <Button variant="secondary" size="sm" onClick={() => navigate('/quiz')}>
+              返回測驗列表
+            </Button>
+            <Button variant="primary" size="sm" onClick={() => reload()}>
+              重新載入
+            </Button>
+          </div>
+        </Card>
+      </SafeAreaLayout>
+    );
+  }
+
   const fourPersonas = (quiz.fourPersonas || ['cookie', 'ladybug', 'star', 'green-apple']).map(
     (id) => getPersonaById(id),
   );
@@ -70,7 +102,7 @@ export function QuizStartPage() {
             價值觀測驗 {quiz.index || 1} / 5
           </span>
           <span className="inline-flex items-center h-[28px] px-3 rounded-pill bg-[#f3f4f6] text-muted text-caption font-medium">
-            {quiz.questionsCount} 題 · {quiz.duration}
+            {quiz.questions?.length ?? quiz.questionsCount} 題 · {quiz.duration}
           </span>
         </div>
 
@@ -104,11 +136,7 @@ export function QuizStartPage() {
         </div>
 
         <div className="mt-auto pt-6">
-          <Button
-            variant="cta"
-            fullWidth
-            onClick={() => navigate(`/quiz/${quiz.id}`)}
-          >
+          <Button variant="cta" fullWidth onClick={() => navigate(`/quiz/${quiz.id}`)}>
             開始測驗
           </Button>
         </div>

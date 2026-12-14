@@ -1,6 +1,7 @@
 import React from 'react';
 
 const STAGE_BG_CLASSES = {
+  'rose-pink': 'bg-stage-rose-pink',
   'lavender-rose': 'bg-stage-lavender-rose',
   lavender: 'bg-lavender',
   blue: 'bg-blue',

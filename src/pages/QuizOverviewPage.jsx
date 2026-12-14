@@ -1,95 +1,17 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  Button,
   Card,
   FloatingDock,
+  Heading,
+  Icon,
   PersonaCanvas,
   SafeAreaLayout,
   Text,
+  getPersonaById,
 } from '../design-system';
-
-export const VALUE_QUIZZES = [
-  {
-    id: 'intimacy',
-    index: 1,
-    title: '親密關係與承諾價值',
-    subtitle: '你理想中的親密，會是什麼模樣？',
-    questionsCount: 14,
-    duration: '約 3 分鐘',
-    personaId: 'cookie',
-    pairPersonas: ['cookie', 'ladybug'],
-    fourPersonas: ['cookie', 'ladybug', 'star', 'green-apple'],
-    tileBg: 'bg-rose/70',
-    completed: true,
-    resultPersonaId: 'green-apple',
-    resultTagline: '像疊疊石，一層一層一起長高',
-    resultShortTag: '疊疊石 · 一層一層，一起長高',
-  },
-  {
-    id: 'equality',
-    index: 2,
-    title: '平等與性別角色價值',
-    subtitle: '在關係裡，找到彼此舒服的位置。',
-    questionsCount: 14,
-    duration: '約 3 分鐘',
-    personaId: 'octopus',
-    pairPersonas: ['octopus', 'cheese-wedge'],
-    fourPersonas: ['octopus', 'cheese-wedge', 'bear', 'arrow'],
-    tileBg: 'bg-blue/70',
-    completed: false,
-    resultPersonaId: 'octopus',
-    resultTagline: '像方方，穩穩承接彼此的平等',
-    resultShortTag: '方方 · 穩穩承接彼此的平等',
-  },
-  {
-    id: 'finance',
-    index: 3,
-    title: '金錢與經濟價值',
-    subtitle: '從金錢選擇，看見你的安心感。',
-    questionsCount: 14,
-    duration: '約 3 分鐘',
-    personaId: 'peach',
-    pairPersonas: ['squirrel', 'peach'],
-    fourPersonas: ['squirrel', 'peach', 'cube', 'sun'],
-    tileBg: 'bg-peach/70',
-    completed: false,
-    resultPersonaId: 'peach',
-    resultTagline: '像花瓣，溫柔地彼此分享與互助',
-    resultShortTag: '花瓣 · 溫柔地彼此分享與互助',
-  },
-  {
-    id: 'family',
-    index: 4,
-    title: '家庭與未來生涯價值',
-    subtitle: '關於家、未來與想一起走的路。',
-    questionsCount: 14,
-    duration: '約 3 分鐘',
-    personaId: 'capybara',
-    pairPersonas: ['capybara', 'rocket'],
-    fourPersonas: ['capybara', 'rocket', 'avocado', 'crab'],
-    tileBg: 'bg-mint/70',
-    completed: false,
-    resultPersonaId: 'capybara',
-    resultTagline: '像串串，把溫暖的連結串在一起',
-    resultShortTag: '串串 · 把溫暖的連結串在一起',
-  },
-  {
-    id: 'autonomy',
-    index: 5,
-    title: '自主、個人自由與成長價值',
-    subtitle: '靠近彼此，也保留自己的光。',
-    questionsCount: 14,
-    duration: '約 3 分鐘',
-    personaId: 'crescent-moon',
-    pairPersonas: ['bluebird', 'heart'],
-    fourPersonas: ['bluebird', 'heart', 'crescent-moon', 'fox'],
-    tileBg: 'bg-lavender/80',
-    completed: false,
-    resultPersonaId: 'crescent-moon',
-    resultTagline: '像扇貝，溫柔守護彼此的舒適界線',
-    resultShortTag: '扇貝 · 溫柔守護彼此的舒適界線',
-  },
-];
+import { useQuizzes } from '../hooks/useQuizzes';
 
 const DOCK_ROUTES = {
   quiz: '/quiz',
@@ -99,11 +21,31 @@ const DOCK_ROUTES = {
   profile: '/profile',
 };
 
+const CARD_PERSONA_SLOTS = [
+  { size: 170, right: -10, top: 34, rotate: -8 },
+  { size: 132, right: -24, top: -38, rotate: 10 },
+  { size: 124, right: 20, top: 120, rotate: 6 },
+  { size: 146, right: -46, top: 86, rotate: -4 },
+];
+
 /**
- * 06 心理測驗總覽 (Figma node 93:1839)
+ * 06 心理測驗總覽・大圖卡 (Figma node 153:4350)
+ * 透過 useQuizzes() 從 quizApi 讀取測驗清單與完成狀態。
  */
-export function QuizOverviewPage({ quizzes = VALUE_QUIZZES, unlockedCount = 5 }) {
+export function QuizOverviewPage({ quizzes: quizzesProp, unlockedCount: unlockedCountProp }) {
   const navigate = useNavigate();
+  const { status, quizzes: apiQuizzes, unlockedCount: apiUnlockedCount, error, reload } =
+    useQuizzes();
+
+  const hasOverride = Array.isArray(quizzesProp);
+  const resolvedStatus = hasOverride ? 'ready' : status;
+  const quizzes = hasOverride ? quizzesProp : apiQuizzes;
+  const unlockedCount =
+    typeof unlockedCountProp === 'number' ? unlockedCountProp : apiUnlockedCount;
+
+  const totalQuizzes = quizzes.length || 5;
+  const completedCount = quizzes.filter((q) => q.completed).length;
+  const progressPercent = Math.round((completedCount / totalQuizzes) * 100);
 
   return (
     <SafeAreaLayout
@@ -115,105 +57,185 @@ export function QuizOverviewPage({ quizzes = VALUE_QUIZZES, unlockedCount = 5 })
         />
       }
     >
-      {/* Header */}
-      <div className="flex flex-col gap-1">
-        <h1 className="font-display text-[27px] leading-tight text-ink">一點一點，認識自己。</h1>
-        <Text variant="sub" className="text-muted">
-          5 大價值觀 · 沒有標準答案，只有真實的你
-        </Text>
-      </div>
+      {/* Header + Encyclopedia Pill + Progress Bar */}
+      <header className="flex flex-col gap-3">
+        <h1 className="font-display text-[27px] leading-[33.75px] text-ink">
+          一點一點，認識自己。
+        </h1>
 
-      {/* Deep Indigo 20 Personas Banner */}
-      <button
-        type="button"
-        onClick={() => navigate('/personas')}
-        className="relative w-full h-[104px] rounded-[24px] overflow-hidden px-5 py-4 text-left flex flex-col justify-between cursor-pointer transition-transform duration-150 hover:scale-[1.01] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-        style={{
-          backgroundImage: 'linear-gradient(135deg, #27236f 0%, #4f46e5 100%)',
-        }}
-      >
-        <div className="relative z-10 pr-28">
-          <p className="text-[17px] font-bold text-white leading-snug">我的 20 人格角色圖鑑</p>
-          <p className="text-sub text-[#c7d2fe] mt-0.5">已解鎖 {unlockedCount} / 20 個角色</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[15px] font-normal text-muted tabular-nums">
+            {totalQuizzes} 大價值觀 · 已完成 {completedCount} / {totalQuizzes}
+          </p>
+
+          <button
+            type="button"
+            onClick={() => navigate('/personas')}
+            className="inline-flex items-center gap-1.5 h-[34px] pl-1 pr-3.5 rounded-pill bg-[#1e1a63] text-white text-[13px] font-bold whitespace-nowrap shrink-0 hover:opacity-95 active:scale-[0.98] transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <PersonaCanvas personaId="peach" size={30} showDefaultOutfit={false} />
+            <span className="tabular-nums">角色圖鑑 {unlockedCount}/20</span>
+          </button>
         </div>
 
-        {/* Progress Bar */}
-        <div className="relative z-10 w-[160px] h-[6px] rounded-pill bg-white/20 overflow-hidden">
+        {/* Completion Progress Bar */}
+        <div
+          role="progressbar"
+          aria-valuenow={progressPercent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label={`已完成 ${completedCount} / ${totalQuizzes} 份價值觀測驗`}
+          className="h-[8px] w-full rounded-[4px] bg-line overflow-hidden"
+        >
           <div
-            className="h-full rounded-pill bg-[#facc15]"
-            style={{ width: `${Math.round((unlockedCount / 20) * 100)}%` }}
+            className="h-full rounded-[4px] bg-primary transition-all duration-300"
+            style={{ width: `${progressPercent}%` }}
           />
         </div>
+      </header>
 
-        {/* Right Personas Trio */}
-        <div aria-hidden="true" className="absolute right-[72px] top-[24px] pointer-events-none">
-          <PersonaCanvas personaId="octopus" size={48} showDefaultOutfit={false} />
-        </div>
-        <div aria-hidden="true" className="absolute right-[16px] top-[10px] pointer-events-none">
-          <PersonaCanvas personaId="peach" size={56} showDefaultOutfit={false} />
-        </div>
-        <div aria-hidden="true" className="absolute right-[34px] bottom-[-8px] pointer-events-none">
-          <PersonaCanvas personaId="capybara" size={50} showDefaultOutfit={false} />
-        </div>
-      </button>
-
-      {/* 5 Value Quiz Cards */}
-      <div className="flex flex-col gap-3 pb-2">
-        {quizzes.map((quiz) => (
-          <Card
-            key={quiz.id}
-            padding="sm"
-            interactive
-            onClick={() =>
-              navigate(quiz.completed ? `/quiz/${quiz.id}/result` : `/quiz/${quiz.id}/start`)
-            }
-            className="flex items-center gap-3.5 rounded-[22px] shadow-card"
-          >
-            {/* Left Dual-Persona Tile */}
-            <div
-              className={[
-                'relative size-[74px] rounded-[18px] overflow-hidden shrink-0',
-                quiz.tileBg || 'bg-aurora',
-              ].join(' ')}
-            >
-              <div className="absolute left-1 top-1.5">
-                <PersonaCanvas
-                  personaId={quiz.pairPersonas?.[0] || quiz.personaId}
-                  size={42}
-                  showDefaultOutfit={false}
-                />
+      {/* Loading */}
+      {resolvedStatus === 'loading' && (
+        <div className="flex flex-col gap-3.5 pb-4 animate-pulse">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="h-[212px] w-full rounded-[28px] bg-white shadow-card p-5 flex flex-col justify-between">
+              <div className="flex flex-col gap-2.5">
+                <div className="h-[14px] w-16 rounded bg-line/70" />
+                <div className="h-[28px] w-40 rounded bg-line/80" />
+                <div className="h-[16px] w-44 rounded bg-line/60" />
               </div>
-              <div className="absolute right-1 bottom-1">
-                <PersonaCanvas
-                  personaId={quiz.pairPersonas?.[1] || quiz.personaId}
-                  size={40}
-                  showDefaultOutfit={false}
+              <div className="h-[34px] w-28 rounded-pill bg-line/70" />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Error */}
+      {resolvedStatus === 'error' && (
+        <Card className="py-10 flex flex-col items-center text-center gap-3 rounded-[24px]">
+          <PersonaCanvas personaId="star" size={84} showDefaultOutfit={false} />
+          <Heading level="h3">暫時無法載入測驗清單</Heading>
+          <Text variant="sub">{error || '請稍後再試'}</Text>
+          <Button variant="primary" size="sm" onClick={() => reload()}>
+            重新整理
+          </Button>
+        </Card>
+      )}
+
+      {/* Ready: Empty */}
+      {resolvedStatus === 'ready' && quizzes.length === 0 && (
+        <Card className="py-10 flex flex-col items-center text-center gap-2 rounded-[24px]">
+          <PersonaCanvas personaId="star" size={84} showDefaultOutfit={false} />
+          <Heading level="h3">目前沒有可用的心理測驗</Heading>
+          <Text variant="sub">請稍後再回來看看。</Text>
+        </Card>
+      )}
+
+      {/* 5 Large Illustrated Quiz Cards */}
+      {resolvedStatus === 'ready' && quizzes.length > 0 && (
+        <div className="flex flex-col gap-3.5 pb-4">
+          {quizzes.map((quiz, idx) => {
+            const code = quiz.code || `QUIZ 0${quiz.index || idx + 1}`;
+            const displayTitle = quiz.shortTitle || quiz.title;
+            const cardPersonas = quiz.fourPersonas || [
+              quiz.personaId,
+              quiz.personaId,
+              quiz.personaId,
+              quiz.personaId,
+            ];
+            const resultPersona = quiz.resultPersonaId
+              ? getPersonaById(quiz.resultPersonaId)
+              : null;
+            const fadeRgb = quiz.fadeRgb || '238, 242, 255';
+
+            return (
+              <button
+                key={quiz.id}
+                type="button"
+                onClick={() =>
+                  navigate(quiz.completed ? `/quiz/${quiz.id}/result` : `/quiz/${quiz.id}/start`)
+                }
+                style={{ backgroundImage: quiz.cardGradient }}
+                className="relative w-full min-h-[212px] rounded-[28px] overflow-hidden p-5 text-left flex flex-col justify-between transition-transform duration-150 hover:scale-[1.01] active:scale-[0.99] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                {/* Right 4-Persona Collage */}
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 overflow-hidden pointer-events-none"
+                >
+                  {CARD_PERSONA_SLOTS.map((slot, slotIdx) => (
+                    <div
+                      key={`${quiz.id}-slot-${slotIdx}`}
+                      className="absolute"
+                      style={{
+                        right: `${slot.right}px`,
+                        top: `${slot.top}px`,
+                        transform: `rotate(${slot.rotate}deg)`,
+                      }}
+                    >
+                      <PersonaCanvas
+                        personaId={cardPersonas[slotIdx] || quiz.personaId}
+                        size={slot.size}
+                        showDefaultOutfit={false}
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                {/* Left Soft Gradient Scrim for Text Readability */}
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-y-0 left-0 w-[68%] pointer-events-none"
+                  style={{
+                    backgroundImage: `linear-gradient(90deg, rgba(${fadeRgb}, 1) 0%, rgba(${fadeRgb}, 0.9) 55%, rgba(${fadeRgb}, 0) 100%)`,
+                  }}
                 />
-              </div>
-            </div>
 
-            {/* Middle Text */}
-            <div className="min-w-0 flex-1">
-              <p className="text-[16px] font-bold text-ink leading-snug">{quiz.title}</p>
-              <p className="text-caption text-muted mt-1 leading-snug">{quiz.subtitle}</p>
-              <p className="text-caption text-hint mt-1.5 tabular-nums">
-                {quiz.questionsCount} 題 · {quiz.duration}
-              </p>
-            </div>
+                {/* Left Content Stack */}
+                <div className="relative z-10 flex flex-col items-start">
+                  <span
+                    className="text-[12px] font-black tracking-[1.44px] leading-none"
+                    style={{ color: quiz.accentColor || '#4f46e5' }}
+                  >
+                    {code}
+                  </span>
 
-            {/* Right Status Pill */}
-            {quiz.completed ? (
-              <span className="inline-flex items-center justify-center h-[30px] px-3 rounded-pill bg-[#ccfbf1] text-teal text-caption font-bold whitespace-nowrap shrink-0">
-                已完成 ✓
-              </span>
-            ) : (
-              <span className="inline-flex items-center justify-center h-[30px] px-3.5 rounded-pill bg-primary text-white text-caption font-bold whitespace-nowrap shrink-0">
-                開始 →
-              </span>
-            )}
-          </Card>
-        ))}
-      </div>
+                  <h2 className="mt-2 font-display text-[26px] leading-[1.2] text-ink">
+                    {displayTitle}
+                  </h2>
+
+                  <p className="mt-2 text-[14px] leading-[21px] text-ink max-w-[186px]">
+                    {quiz.subtitle}
+                  </p>
+
+                  <p
+                    className="mt-2.5 text-[12px] font-bold leading-none tabular-nums"
+                    style={{ color: quiz.accentColor || '#4f46e5' }}
+                  >
+                    {quiz.questionsCount} 題 · {quiz.duration} · {cardPersonas.length} 種角色
+                  </p>
+                </div>
+
+                {/* Bottom CTA Pill */}
+                <div className="relative z-10 mt-4">
+                  {quiz.completed ? (
+                    <span className="inline-flex items-center gap-2 h-[34px] pl-1.5 pr-4 rounded-pill bg-white text-[13px] font-bold text-ink shadow-xs">
+                      <span className="size-[24px] rounded-full bg-teal text-white inline-flex items-center justify-center shrink-0">
+                        <Icon name="check" size={13} />
+                      </span>
+                      <span>{quiz.resultPersonaName || resultPersona?.name || '已完成'} · 看報告 →</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center justify-center h-[34px] px-4 rounded-pill bg-ink text-white text-[13px] font-bold">
+                      開始測驗 →
+                    </span>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </SafeAreaLayout>
   );
 }

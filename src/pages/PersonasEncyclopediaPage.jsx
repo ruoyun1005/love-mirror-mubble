@@ -3,29 +3,24 @@ import { useNavigate } from 'react-router-dom';
 import {
   BottomSheet,
   Button,
+  Card,
   Chip,
   FloatingDock,
+  Heading,
   Icon,
   PERSONAS,
   PersonaCanvas,
   SafeAreaLayout,
   Text,
 } from '../design-system';
+import { useUnlockedPersonas } from '../hooks/useUnlockedPersonas';
 
-const DEFAULT_UNLOCKED_IDS = [
-  'green-apple',
-  'octopus',
-  'peach',
-  'capybara',
-  'crescent-moon',
-];
-
-const UNLOCKED_BG_BY_ID = {
-  'green-apple': 'bg-rose/70',
-  octopus: 'bg-blue/70',
+const UNLOCKED_BG_BY_TONE = {
+  rose: 'bg-rose/70',
+  blue: 'bg-blue/70',
   peach: 'bg-peach/80',
-  capybara: 'bg-mint/70',
-  'crescent-moon': 'bg-lavender/80',
+  mint: 'bg-mint/70',
+  lavender: 'bg-lavender/80',
 };
 
 const DOCK_ROUTES = {
@@ -38,10 +33,16 @@ const DOCK_ROUTES = {
 
 /**
  * 09 二十人格圖鑑 (Figma node 93:2196)
+ * 透過 useUnlockedPersonas() 從 quizApi 讀取解鎖狀態。
  */
-export function PersonasEncyclopediaPage({ unlockedIds = DEFAULT_UNLOCKED_IDS }) {
+export function PersonasEncyclopediaPage({ unlockedIds: unlockedIdsProp }) {
   const navigate = useNavigate();
+  const { status, unlockedPersonaIds, error, reload } = useUnlockedPersonas();
   const [selectedPersona, setSelectedPersona] = useState(null);
+
+  const hasOverride = Array.isArray(unlockedIdsProp);
+  const resolvedStatus = hasOverride ? 'ready' : status;
+  const unlockedIds = hasOverride ? unlockedIdsProp : unlockedPersonaIds;
 
   const isSelectedUnlocked = selectedPersona
     ? unlockedIds.includes(selectedPersona.id)
@@ -75,54 +76,75 @@ export function PersonasEncyclopediaPage({ unlockedIds = DEFAULT_UNLOCKED_IDS })
         </Text>
       </div>
 
-      {/* 4-Column 20 Personas Grid */}
-      <div className="grid grid-cols-4 gap-x-2.5 gap-y-3.5 pt-1">
-        {PERSONAS.map((persona) => {
-          const unlocked = unlockedIds.includes(persona.id);
-          const tileBg = unlocked
-            ? UNLOCKED_BG_BY_ID[persona.id] || 'bg-aurora'
-            : 'bg-white/90';
+      {resolvedStatus === 'loading' && (
+        <div className="grid grid-cols-4 gap-2.5 pt-2 animate-pulse">
+          {Array.from({ length: 8 }).map((_, idx) => (
+            <div key={idx} className="aspect-square rounded-[20px] bg-white/80" />
+          ))}
+        </div>
+      )}
 
-          return (
-            <button
-              key={persona.id}
-              type="button"
-              onClick={() => setSelectedPersona(persona)}
-              className="flex flex-col items-center gap-1.5 cursor-pointer group focus-visible:outline-2 focus-visible:outline-primary rounded-[20px]"
-            >
-              <div
-                className={[
-                  'relative w-full aspect-square rounded-[20px] flex items-center justify-center transition-transform duration-150 group-hover:scale-[1.03]',
-                  tileBg,
-                ].join(' ')}
+      {resolvedStatus === 'error' && (
+        <Card className="py-10 flex flex-col items-center text-center gap-3 rounded-[24px]">
+          <PersonaCanvas personaId="star" size={84} showDefaultOutfit={false} />
+          <Heading level="h3">無法載入圖鑑進度</Heading>
+          <Text variant="sub">{error || '請稍後再試'}</Text>
+          <Button variant="primary" size="sm" onClick={() => reload()}>
+            重新載入
+          </Button>
+        </Card>
+      )}
+
+      {/* 4-Column 20 Personas Grid */}
+      {resolvedStatus === 'ready' && (
+        <div className="grid grid-cols-4 gap-x-2.5 gap-y-3.5 pt-1">
+          {PERSONAS.map((persona) => {
+            const unlocked = unlockedIds.includes(persona.id);
+            const tileBg = unlocked
+              ? UNLOCKED_BG_BY_TONE[persona.tone] || 'bg-aurora'
+              : 'bg-white/90';
+
+            return (
+              <button
+                key={persona.id}
+                type="button"
+                onClick={() => setSelectedPersona(persona)}
+                className="flex flex-col items-center gap-1.5 cursor-pointer group focus-visible:outline-2 focus-visible:outline-primary rounded-[20px]"
               >
-                {unlocked && (
-                  <span
-                    aria-label="已解鎖"
-                    className="absolute top-1.5 right-1.5 size-[18px] rounded-full bg-teal text-white inline-flex items-center justify-center shadow-xs"
-                  >
-                    <Icon name="check" size={11} />
-                  </span>
-                )}
-                <PersonaCanvas
-                  personaId={persona.id}
-                  size={56}
-                  showDefaultOutfit={false}
-                  className={unlocked ? 'opacity-100' : 'opacity-45'}
-                />
-              </div>
-              <span
-                className={[
-                  'text-caption text-center truncate w-full',
-                  unlocked ? 'font-bold text-ink' : 'font-normal text-hint',
-                ].join(' ')}
-              >
-                {persona.name}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+                <div
+                  className={[
+                    'relative w-full aspect-square rounded-[20px] flex items-center justify-center transition-transform duration-150 group-hover:scale-[1.03]',
+                    tileBg,
+                  ].join(' ')}
+                >
+                  {unlocked && (
+                    <span
+                      aria-label="已解鎖"
+                      className="absolute top-1.5 right-1.5 size-[18px] rounded-full bg-teal text-white inline-flex items-center justify-center shadow-xs"
+                    >
+                      <Icon name="check" size={11} />
+                    </span>
+                  )}
+                  <PersonaCanvas
+                    personaId={persona.id}
+                    size={56}
+                    showDefaultOutfit={false}
+                    className={unlocked ? 'opacity-100' : 'opacity-45'}
+                  />
+                </div>
+                <span
+                  className={[
+                    'text-caption text-center truncate w-full',
+                    unlocked ? 'font-bold text-ink' : 'font-normal text-hint',
+                  ].join(' ')}
+                >
+                  {persona.name}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <Text variant="caption" className="text-hint text-center pt-2 pb-1">
         完成測驗，就能把角色帶進你的更衣室。

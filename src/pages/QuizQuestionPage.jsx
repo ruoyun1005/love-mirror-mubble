@@ -1,77 +1,89 @@
 import React, { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Button, Icon, PersonaCanvas, SafeAreaLayout, Text } from '../design-system';
-import { VALUE_QUIZZES } from './QuizOverviewPage';
-
-const SAMPLE_QUESTIONS = [
-  {
-    id: 1,
-    prompt: '如果要開始一段認真的戀愛關係，你最希望兩個人先做到什麼？',
-    options: [
-      { key: 'A', label: '確認彼此都願意，認真經營長久的關係。' },
-      { key: 'B', label: '對關係的忠誠與界線，有明確的共識。' },
-      { key: 'C', label: '保有自己的節奏，不急著定義關係。' },
-      { key: 'D', label: '一起成長，成為比昨天更好的自己。' },
-    ],
-  },
-  {
-    id: 2,
-    prompt: '當兩個人對週末的安排有不同想法時，你通常會怎麼做？',
-    options: [
-      { key: 'A', label: '先討論出兩個人都開心的共同行程。' },
-      { key: 'B', label: '各自做想做的事，晚上再一起分享日常。' },
-      { key: 'C', label: '輪流決定，這次照你的、下次照我的。' },
-      { key: 'D', label: '順著當下的心情走，保有彈性最自在。' },
-    ],
-  },
-  {
-    id: 3,
-    prompt: '面對關係中的意見不合，你最重視哪一種溝通方式？',
-    options: [
-      { key: 'A', label: '當下坦誠說出感受，不讓情緒隔夜。' },
-      { key: 'B', label: '先各自冷靜沉澱，整理好想法再深談。' },
-      { key: 'C', label: '一起找尋具體可行的方法解決問題。' },
-      { key: 'D', label: '先確認彼此依然在乎對方，再談細節。' },
-    ],
-  },
-];
-
-const TOTAL_DISPLAY_QUESTIONS = 14;
+import {
+  Button,
+  Card,
+  Heading,
+  Icon,
+  PersonaCanvas,
+  SafeAreaLayout,
+  Text,
+} from '../design-system';
+import { useQuizDetail } from '../hooks/useQuizDetail';
 
 /**
  * 07 心理測驗作答 (Figma node 93:2010)
- * Soft pink gradient canvas with floating persona accents, elevated white question card, and pill CTA.
+ * 透過 useQuizDetail(quizId) 取得題目與選項，提交後寫入 quizApi。
  */
 export function QuizQuestionPage() {
   const navigate = useNavigate();
   const { quizId = 'intimacy' } = useParams();
-  const quiz = VALUE_QUIZZES.find((q) => q.id === quizId) || VALUE_QUIZZES[0];
-  const accentIds = quiz.fourPersonas || ['cookie', 'ladybug', 'star', 'green-apple'];
+  const { status, quiz, error, submitting, reload, submit } = useQuizDetail(quizId);
 
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [answers, setAnswers] = useState({ 0: 'A' });
+  const [answers, setAnswers] = useState({});
+  const [submitError, setSubmitError] = useState('');
 
-  const question = SAMPLE_QUESTIONS[currentIndex];
-  const selectedKey = answers[currentIndex];
-  const isLastSample = currentIndex === SAMPLE_QUESTIONS.length - 1;
-  const progressPercent = Math.round(((currentIndex + 1) / TOTAL_DISPLAY_QUESTIONS) * 100);
+  if (status === 'loading') {
+    return (
+      <SafeAreaLayout contentClassName="pt-12 items-center justify-center gap-3">
+        <PersonaCanvas personaId="star" size={88} showDefaultOutfit={false} />
+        <Text variant="sub">準備測驗題目中…</Text>
+      </SafeAreaLayout>
+    );
+  }
 
-  const handleSelect = (key) => {
-    setAnswers((prev) => ({ ...prev, [currentIndex]: key }));
+  if (status === 'error' || !quiz || !quiz.questions?.length) {
+    return (
+      <SafeAreaLayout contentClassName="pt-12">
+        <Card className="py-10 flex flex-col items-center text-center gap-3 rounded-[24px]">
+          <PersonaCanvas personaId="star" size={84} showDefaultOutfit={false} />
+          <Heading level="h3">無法載入測驗題目</Heading>
+          <Text variant="sub">{error || '目前沒有可用的題目'}</Text>
+          <div className="flex gap-2 mt-1">
+            <Button variant="secondary" size="sm" onClick={() => navigate('/quiz')}>
+              返回測驗列表
+            </Button>
+            <Button variant="primary" size="sm" onClick={() => reload()}>
+              重新載入
+            </Button>
+          </div>
+        </Card>
+      </SafeAreaLayout>
+    );
+  }
+
+  const questions = quiz.questions;
+  const safeIndex = Math.min(currentIndex, questions.length - 1);
+  const question = questions[safeIndex];
+  const selectedOptionId = answers[question.id] || '';
+  const isLast = safeIndex === questions.length - 1;
+  const progressPercent = Math.round(((safeIndex + 1) / questions.length) * 100);
+  const accentIds = quiz.fourPersonas || ['cookie', 'ladybug', 'star', 'green-apple'];
+
+  const handleSelect = (optionId) => {
+    setAnswers((prev) => ({ ...prev, [question.id]: optionId }));
   };
 
   const handleBack = () => {
-    if (currentIndex > 0) {
+    if (safeIndex > 0) {
       setCurrentIndex((prev) => prev - 1);
     } else {
       navigate('/quiz');
     }
   };
 
-  const handleNext = () => {
-    if (!selectedKey) return;
-    if (isLastSample) {
-      navigate(`/quiz/${quiz.id}/unlock`, { state: { answers } });
+  const handleNext = async () => {
+    if (!selectedOptionId || submitting) return;
+    setSubmitError('');
+
+    if (isLast) {
+      try {
+        await submit(answers);
+        navigate(`/quiz/${quiz.id}/unlock`);
+      } catch (err) {
+        setSubmitError(err?.message || '提交測驗失敗，請稍後再試');
+      }
     } else {
       setCurrentIndex((prev) => prev + 1);
     }
@@ -85,7 +97,10 @@ export function QuizQuestionPage() {
     >
       <div className="relative flex-1 flex flex-col px-6 pt-12 pb-8 overflow-hidden min-h-[844px]">
         {/* Decorative Corner Personas */}
-        <div aria-hidden="true" className="absolute -right-5 top-[72px] -rotate-12 pointer-events-none">
+        <div
+          aria-hidden="true"
+          className="absolute -right-5 top-[72px] -rotate-12 pointer-events-none"
+        >
           <PersonaCanvas personaId={accentIds[0]} size={108} showDefaultOutfit={false} />
         </div>
         <div aria-hidden="true" className="absolute -left-6 bottom-6 pointer-events-none">
@@ -100,8 +115,9 @@ export function QuizQuestionPage() {
           <button
             type="button"
             onClick={handleBack}
+            disabled={submitting}
             aria-label="上一題或返回"
-            className="inline-flex items-center justify-center size-[44px] rounded-full bg-white shadow-card text-ink hover:bg-aurora transition-colors cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center size-[44px] rounded-full bg-white shadow-card text-ink hover:bg-aurora transition-colors cursor-pointer shrink-0 disabled:opacity-50"
           >
             <Icon name="back" size={20} />
           </button>
@@ -120,7 +136,7 @@ export function QuizQuestionPage() {
           </div>
 
           <span className="text-sub font-bold text-ink tabular-nums whitespace-nowrap shrink-0">
-            Q{currentIndex + 1} / {TOTAL_DISPLAY_QUESTIONS}
+            Q{safeIndex + 1} / {questions.length}
           </span>
         </header>
 
@@ -137,17 +153,18 @@ export function QuizQuestionPage() {
           {/* Options */}
           <div className="mt-5 flex flex-col gap-3" role="radiogroup" aria-label={question.prompt}>
             {question.options.map((opt) => {
-              const isSelected = selectedKey === opt.key;
+              const isSelected = selectedOptionId === opt.id;
               return (
                 <button
-                  key={opt.key}
+                  key={opt.id}
                   type="button"
                   role="radio"
                   aria-checked={isSelected}
-                  onClick={() => handleSelect(opt.key)}
+                  disabled={submitting}
+                  onClick={() => handleSelect(opt.id)}
                   className={[
                     'w-full flex items-center gap-3.5 p-3.5 rounded-[18px] text-left transition-all duration-150 cursor-pointer',
-                    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+                    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60',
                     isSelected
                       ? 'bg-aurora border-2 border-primary'
                       : 'bg-white border border-line hover:bg-aurora/40',
@@ -167,6 +184,10 @@ export function QuizQuestionPage() {
             })}
           </div>
 
+          {submitError && (
+            <p className="mt-3 text-caption font-bold text-[#9d174d] text-center">{submitError}</p>
+          )}
+
           <Text variant="caption" className="mt-5 text-hint text-center">
             你的回答只用於價值觀分析，不會逐題公開。
           </Text>
@@ -174,8 +195,14 @@ export function QuizQuestionPage() {
 
         {/* Bottom Primary CTA */}
         <div className="relative z-10 mt-8">
-          <Button variant="cta" fullWidth disabled={!selectedKey} onClick={handleNext}>
-            {isLastSample ? '完成測驗，解鎖角色' : '下一題'}
+          <Button
+            variant="cta"
+            fullWidth
+            loading={submitting}
+            disabled={!selectedOptionId}
+            onClick={handleNext}
+          >
+            {isLast ? '完成測驗，解鎖角色' : '下一題'}
           </Button>
         </div>
       </div>

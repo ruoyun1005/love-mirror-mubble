@@ -4,6 +4,7 @@ import {
   Button,
   CalloutBox,
   Card,
+  Character,
   FloatingDock,
   Heading,
   PersonaCanvas,
@@ -11,64 +12,8 @@ import {
   SegmentedControl,
   Text,
 } from '../design-system';
-
-const INITIAL_RECEIVED = [
-  {
-    id: 'anan',
-    name: '安安',
-    personaId: 'green-apple',
-    personaName: '共同成長型',
-    avatarBg: 'bg-rose',
-    matchScore: 96,
-    time: '5 分鐘前',
-    tagLabel: '關於你的「隱私界線型」',
-    message: '「各自充電，再一起分享」也是我的理想相處。',
-  },
-  {
-    id: 'acheng',
-    name: '阿澄',
-    personaId: 'peach',
-    personaName: '共享互助型',
-    avatarBg: 'bg-peach',
-    matchScore: 92,
-    time: '23 分鐘前',
-    tagLabel: '關於你的「隱私界線型」',
-    message: '你會想一起找間安靜的咖啡店，各自看書嗎？',
-  },
-];
-
-const INITIAL_SENT = [
-  {
-    id: 'ayang',
-    name: '阿楊',
-    personaId: 'crescent-moon',
-    avatarBg: 'bg-aurora',
-    meta: '隱私界線型 · 剛剛',
-    status: 'pending',
-    statusLabel: '等待回覆',
-    message: '我也覺得相處保有各自空間很自在～ 你通常會怎麼安排一個人的週末？',
-  },
-  {
-    id: 'xiaoyan',
-    name: '小言',
-    personaId: 'cookie',
-    avatarBg: 'bg-rose',
-    meta: '長期承諾型 · 昨天 18:30',
-    status: 'accepted',
-    statusLabel: '已同意',
-    message: '我也嚮往穩定的關係，從日常的小事開始認識吧。',
-  },
-  {
-    id: 'xiaoyu',
-    name: '小嶼',
-    personaId: 'bluebird',
-    avatarBg: 'bg-aurora',
-    meta: '個人自主型 · 11 月 30 日',
-    status: 'unmatched',
-    statusLabel: '未配對',
-    message: '喜歡保留自己的節奏，也期待有一起分享的人。',
-  },
-];
+import { useInvites } from '../hooks/useInvites';
+import { useMe } from '../hooks/useMe';
 
 const SENT_STATUS_CLASSES = {
   pending: 'bg-[#fef3c7] text-[#b45309]',
@@ -94,39 +39,42 @@ export function InvitesPage({ defaultTab }) {
     defaultTab || (location.pathname === '/invites/sent' ? 'sent' : 'received');
 
   const [activeTab, setActiveTab] = useState(resolvedInitialTab);
-  const [receivedList, setReceivedList] = useState(INITIAL_RECEIVED);
-  const [sentList] = useState(() => {
-    const newInvite = location.state?.newInvite;
-    if (newInvite && !INITIAL_SENT.some((item) => item.id === newInvite.id)) {
-      return [newInvite, ...INITIAL_SENT];
-    }
-    return INITIAL_SENT;
-  });
+  const [busyId, setBusyId] = useState(null);
+  const [actionError, setActionError] = useState('');
+
+  const { status, received, sent, error, reload, accept, decline } = useInvites();
+  const { primaryPersonaId, primaryOutfit } = useMe();
 
   const handleTabChange = (nextTab) => {
     setActiveTab(nextTab);
     navigate(nextTab === 'sent' ? '/invites/sent' : '/invites', { replace: true });
   };
 
-  const handleDecline = (id) => {
-    setReceivedList((prev) => prev.filter((item) => item.id !== id));
+  const handleDecline = async (id) => {
+    if (busyId) return;
+    setBusyId(id);
+    setActionError('');
+    try {
+      await decline(id);
+    } catch (err) {
+      setActionError(err?.message || '婉拒失敗，請稍後再試');
+    } finally {
+      setBusyId(null);
+    }
   };
 
-  const handleAccept = (invite) => {
-    setReceivedList((prev) => prev.filter((item) => item.id !== invite.id));
-    navigate('/match-success', {
-      state: {
-        match: {
-          id: invite.id,
-          name: invite.name,
-          myPersonaId: 'crescent-moon',
-          myPersonaName: '隱私界線型',
-          partnerPersonaId: invite.personaId,
-          partnerPersonaName: invite.personaName,
-          matchScore: invite.matchScore,
-        },
-      },
-    });
+  const handleAccept = async (invite) => {
+    if (busyId) return;
+    setBusyId(invite.id);
+    setActionError('');
+    try {
+      const res = await accept(invite.id);
+      navigate(`/match-success/${res.request.id}`);
+    } catch (err) {
+      setActionError(err?.message || '接受邀請失敗，請稍後再試');
+    } finally {
+      setBusyId(null);
+    }
   };
 
   return (
@@ -152,15 +100,51 @@ export function InvitesPage({ defaultTab }) {
         value={activeTab}
         onChange={handleTabChange}
         options={[
-          { id: 'received', label: '收到的邀請', count: receivedList.length },
+          { id: 'received', label: '收到的邀請', count: received.length },
           { id: 'sent', label: '已送出的邀請' },
         ]}
       />
 
-      {/* Tab Content */}
-      {activeTab === 'received' ? (
+      {actionError && (
+        <div className="rounded-[16px] bg-rose/60 px-4 py-2.5 text-sub font-bold text-[#9d174d]">
+          {actionError}
+        </div>
+      )}
+
+      {/* Loading */}
+      {status === 'loading' && (
+        <div className="flex flex-col gap-4 animate-pulse">
+          {[1, 2].map((n) => (
+            <Card key={n} padding="md" className="rounded-[24px] flex flex-col gap-3">
+              <div className="flex items-center gap-3">
+                <div className="size-[56px] rounded-[18px] bg-line/70" />
+                <div className="flex-1 flex flex-col gap-2">
+                  <div className="h-[18px] w-20 rounded bg-line/80" />
+                  <div className="h-[14px] w-36 rounded bg-line/60" />
+                </div>
+              </div>
+              <div className="h-[64px] w-full rounded-[16px] bg-line/50" />
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* Error */}
+      {status === 'error' && (
+        <Card className="py-10 flex flex-col items-center text-center gap-3 rounded-[24px]">
+          <PersonaCanvas personaId="star" size={84} showDefaultOutfit={false} />
+          <Heading level="h3">暫時無法載入邀請</Heading>
+          <Text variant="sub">{error || '請稍後再試'}</Text>
+          <Button variant="primary" size="sm" onClick={() => reload()} className="mt-1">
+            重新整理
+          </Button>
+        </Card>
+      )}
+
+      {/* Ready: Received Tab */}
+      {status === 'ready' && activeTab === 'received' && (
         <div className="flex flex-col gap-4">
-          {receivedList.length === 0 ? (
+          {received.length === 0 ? (
             <Card className="py-10 flex flex-col items-center text-center gap-2 rounded-[24px]">
               <PersonaCanvas personaId="star" size={84} showDefaultOutfit={false} />
               <Heading level="h3">目前沒有待回覆的邀請</Heading>
@@ -175,107 +159,151 @@ export function InvitesPage({ defaultTab }) {
               </Button>
             </Card>
           ) : (
-            receivedList.map((invite) => (
+            received.map((invite) => {
+              const isBusy = busyId === invite.id;
+              return (
+                <Card
+                  key={invite.id}
+                  padding="md"
+                  className="flex flex-col gap-3.5 rounded-[24px] shadow-card"
+                >
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={[
+                        'size-[56px] rounded-[18px] flex items-center justify-center shrink-0',
+                        invite.avatarBg || 'bg-aurora',
+                      ].join(' ')}
+                    >
+                      <PersonaCanvas
+                        personaId={invite.personaId}
+                        size={46}
+                        showDefaultOutfit={false}
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <Heading level="h3">{invite.name}</Heading>
+                      <Text variant="sub" className="text-hint mt-0.5">
+                        {invite.personaName} · 契合度 {invite.matchScore}%
+                      </Text>
+                    </div>
+                    <Text variant="caption" className="text-hint shrink-0 self-start pt-1">
+                      {invite.time}
+                    </Text>
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <CalloutBox label={invite.tagLabel}>{invite.message}</CalloutBox>
+                    {invite.isTagOutdated && (
+                      <Text variant="caption" className="text-hint pl-1">
+                        （你目前的人格已更新）
+                      </Text>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2.5">
+                    <Button
+                      variant="muted"
+                      size="pill"
+                      disabled={isBusy}
+                      onClick={() => handleDecline(invite.id)}
+                      className="w-[100px] shrink-0"
+                    >
+                      婉拒
+                    </Button>
+                    <Button
+                      variant="primary"
+                      size="pill"
+                      fullWidth
+                      loading={isBusy}
+                      onClick={() => handleAccept(invite)}
+                    >
+                      接受，開啟聊天室
+                    </Button>
+                  </div>
+                </Card>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {/* Ready: Sent Tab */}
+      {status === 'ready' && activeTab === 'sent' && (
+        <div className="flex flex-col gap-4">
+          {sent.length === 0 ? (
+            <Card className="py-10 flex flex-col items-center text-center gap-2 rounded-[24px]">
+              <PersonaCanvas personaId="star" size={84} showDefaultOutfit={false} />
+              <Heading level="h3">尚未送出破冰邀請</Heading>
+              <Text variant="sub">到探索頁挑一個有共鳴的標籤打招呼吧！</Text>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => navigate('/explore')}
+                className="mt-2"
+              >
+                前往探索
+              </Button>
+            </Card>
+          ) : (
+            sent.map((invite) => (
               <Card
                 key={invite.id}
                 padding="md"
-                className="flex flex-col gap-3.5 rounded-[24px] shadow-card"
+                interactive={invite.status === 'accepted' && Boolean(invite.roomId)}
+                onClick={
+                  invite.status === 'accepted' && invite.roomId
+                    ? () => navigate(`/chat/${invite.roomId}`)
+                    : undefined
+                }
+                className="flex flex-col gap-3 rounded-[24px] shadow-card"
               >
-                <div className="flex items-center gap-3">
-                  <div
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className={[
+                        'size-[52px] rounded-[16px] flex items-center justify-center shrink-0',
+                        invite.avatarBg || 'bg-aurora',
+                      ].join(' ')}
+                    >
+                      <PersonaCanvas
+                        personaId={invite.personaId}
+                        size={42}
+                        showDefaultOutfit={false}
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <Heading level="h3" className="truncate">
+                        {invite.name}
+                      </Heading>
+                      <Text variant="caption" className="text-hint truncate">
+                        {invite.meta}
+                      </Text>
+                    </div>
+                  </div>
+
+                  <span
                     className={[
-                      'size-[56px] rounded-[18px] flex items-center justify-center shrink-0',
-                      invite.avatarBg || 'bg-aurora',
+                      'inline-flex items-center justify-center h-[28px] px-3.5 rounded-pill text-caption font-bold whitespace-nowrap',
+                      SENT_STATUS_CLASSES[invite.status] || SENT_STATUS_CLASSES.unmatched,
                     ].join(' ')}
                   >
-                    <PersonaCanvas personaId={invite.personaId} size={46} showDefaultOutfit={false} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <Heading level="h3">{invite.name}</Heading>
-                    <Text variant="sub" className="text-hint mt-0.5">
-                      {invite.personaName} · 契合度 {invite.matchScore}%
-                    </Text>
-                  </div>
-                  <Text variant="caption" className="text-hint shrink-0 self-start pt-1">
-                    {invite.time}
-                  </Text>
+                    {invite.statusLabel}
+                  </span>
                 </div>
 
-                <CalloutBox label={invite.tagLabel}>{invite.message}</CalloutBox>
-
-                <div className="flex items-center gap-2.5">
-                  <Button
-                    variant="muted"
-                    size="pill"
-                    onClick={() => handleDecline(invite.id)}
-                    className="w-[100px] shrink-0"
-                  >
-                    婉拒
-                  </Button>
-                  <Button
-                    variant="primary"
-                    size="pill"
-                    fullWidth
-                    onClick={() => handleAccept(invite)}
-                  >
-                    接受，開啟聊天室
-                  </Button>
+                <div className="border-l-2 border-line pl-3 flex items-start gap-2.5">
+                  {primaryPersonaId && (
+                    <div className="shrink-0 mt-0.5">
+                      <Character id={primaryPersonaId} outfit={primaryOutfit} size={30} />
+                    </div>
+                  )}
+                  <Text variant="sub" className="text-muted whitespace-pre-line leading-relaxed flex-1">
+                    {invite.message}
+                  </Text>
                 </div>
               </Card>
             ))
           )}
-        </div>
-      ) : (
-        <div className="flex flex-col gap-4">
-          {sentList.map((invite) => (
-            <Card
-              key={invite.id}
-              padding="md"
-              interactive={invite.status === 'accepted'}
-              onClick={
-                invite.status === 'accepted'
-                  ? () => navigate(`/chat/${invite.id}`)
-                  : undefined
-              }
-              className="flex flex-col gap-3 rounded-[24px] shadow-card"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div
-                    className={[
-                      'size-[52px] rounded-[16px] flex items-center justify-center shrink-0',
-                      invite.avatarBg || 'bg-aurora',
-                    ].join(' ')}
-                  >
-                    <PersonaCanvas personaId={invite.personaId} size={42} showDefaultOutfit={false} />
-                  </div>
-                  <div className="min-w-0">
-                    <Heading level="h3" className="truncate">
-                      {invite.name}
-                    </Heading>
-                    <Text variant="caption" className="text-hint truncate">
-                      {invite.meta}
-                    </Text>
-                  </div>
-                </div>
-
-                <span
-                  className={[
-                    'inline-flex items-center justify-center h-[28px] px-3.5 rounded-pill text-caption font-bold whitespace-nowrap',
-                    SENT_STATUS_CLASSES[invite.status] || SENT_STATUS_CLASSES.unmatched,
-                  ].join(' ')}
-                >
-                  {invite.statusLabel}
-                </span>
-              </div>
-
-              <div className="border-l-2 border-line pl-3">
-                <Text variant="sub" className="text-muted whitespace-pre-line leading-relaxed">
-                  {invite.message}
-                </Text>
-              </div>
-            </Card>
-          ))}
 
           <Text variant="caption" className="text-hint text-center pt-2 pb-2">
             邀請只會通知一次，留一點空間給彼此。
