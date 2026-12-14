@@ -82,6 +82,7 @@
   --gradient-hero-fade: linear-gradient(180deg, rgba(30, 26, 99, 0) 0%, #1e1a63 80%);
   --gradient-banner: linear-gradient(157.66deg, #4f46e5 13.4%, #7c3aed 86.6%);
   --gradient-stage-lavender-rose: linear-gradient(168.6deg, #ede9fe 11%, #fce7f3 89%);
+  --gradient-stage-rose-pink: linear-gradient(168.6deg, #fce7f3 11%, #fbcfe8 89%);
   --gradient-aurora: radial-gradient(
       circle at 18% 18%,
       rgba(237, 233, 254, 0.95) 0%,

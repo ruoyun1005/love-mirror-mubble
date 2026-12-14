@@ -48,6 +48,10 @@
   background: var(--gradient-stage-lavender-rose);
 }
 
+.bg-stage-rose-pink {
+  background: var(--gradient-stage-rose-pink);
+}
+
 .bg-stage-lavender {
   background: var(--gradient-stage-lavender);
 }
@@ -112,4 +116,40 @@
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* Persona unlock reveal animation */
+@keyframes revealPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.84) translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-reveal-pop {
+  animation: revealPop 450ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Lightweight checkmark pop animation in wardrobe */
+@keyframes checkPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-check-pop {
+  animation: checkPop 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }

@@ -1,5 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useMe } from '../hooks/useMe';
 import {
   Button,
   Icon,
@@ -62,12 +63,12 @@ function isAtLeast18(dateStr) {
 
 /**
  * 02 建立個人檔案 (Figma node 93:1341)
- * Updated with circular back button, dashed 144px avatar uploader with mini persona accents,
- * textarea bio, privacy lock row, and pill CTA button.
  */
 export function CreateProfilePage({ onSaveProfile }) {
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
+  const initializedRef = useRef(false);
+  const { status: meStatus, user, error: meError, updateMe, reload } = useMe();
 
   const [avatarPreview, setAvatarPreview] = useState(null);
   const [avatarFile, setAvatarFile] = useState(null);
@@ -77,7 +78,20 @@ export function CreateProfilePage({ onSaveProfile }) {
   const [region, setRegion] = useState('台北市');
   const [bio, setBio] = useState('');
   const [errors, setErrors] = useState({ nickname: '', birthday: '' });
+  const [submitError, setSubmitError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (user && !initializedRef.current) {
+      initializedRef.current = true;
+      setNickname(user.name || '');
+      setGender(user.gender || 'unspecified');
+      setBirthday(user.birthDate || '');
+      setRegion(user.city || '台北市');
+      setBio(user.bio || '');
+      if (user.photoUrl) setAvatarPreview(user.photoUrl);
+    }
+  }, [user]);
 
   const handleBack = () => {
     if (window.history.length > 1) {
@@ -140,6 +154,7 @@ export function CreateProfilePage({ onSaveProfile }) {
     if (!validate() || isSubmitting) return;
 
     setIsSubmitting(true);
+    setSubmitError('');
     try {
       const profileData = {
         nickname: nickname.trim(),
@@ -151,21 +166,23 @@ export function CreateProfilePage({ onSaveProfile }) {
         avatarFile,
       };
 
+      const wasIncomplete = !user?.name?.trim() || !user?.birthDate;
+
       if (typeof onSaveProfile === 'function') {
         await onSaveProfile(profileData);
       } else {
-        sessionStorage.setItem(
-          'loveBubbleProfile',
-          JSON.stringify({
-            nickname: profileData.nickname,
-            gender: profileData.gender,
-            birthday: profileData.birthday,
-            region: profileData.region,
-            bio: profileData.bio,
-          }),
-        );
+        await updateMe({
+          name: profileData.nickname,
+          gender: profileData.gender,
+          birthDate: profileData.birthday,
+          city: profileData.region,
+          bio: profileData.bio,
+          photoUrl: profileData.avatarPreview || null,
+        });
       }
-      navigate('/explore');
+      navigate(wasIncomplete ? '/onboarding/quiz-invite' : '/profile');
+    } catch (err) {
+      setSubmitError(err?.message || '儲存個人資料失敗，請稍後再試。');
     } finally {
       setIsSubmitting(false);
     }
@@ -173,7 +190,7 @@ export function CreateProfilePage({ onSaveProfile }) {
 
   return (
     <SafeAreaLayout contentClassName="pt-4 sm:safe-area-top pb-8">
-      {/* Header Row: Circular Back + Title + Step 1/2 (Figma node 97:2506 - 97:2510) */}
+      {/* Header Row: Circular Back + Title + Step 1/2 */}
       <header className="flex items-center justify-between gap-3 w-full">
         <div className="flex items-center gap-2 min-w-0">
           <button
@@ -191,7 +208,7 @@ export function CreateProfilePage({ onSaveProfile }) {
         </span>
       </header>
 
-      {/* Progress Bar (Figma node 97:2511 - 97:2512) */}
+      {/* Progress Bar */}
       <div
         role="progressbar"
         aria-valuenow={50}
@@ -203,9 +220,18 @@ export function CreateProfilePage({ onSaveProfile }) {
         <div className="h-full w-1/2 rounded-[3px] bg-primary transition-all duration-300" />
       </div>
 
+      {meStatus === 'error' && (
+        <div className="mt-4 rounded-[16px] bg-rose/40 px-4 py-3 flex items-center justify-between gap-2">
+          <p className="text-sub text-ink">{meError || '讀取個人資料失敗'}</p>
+          <Button variant="secondary" size="sm" onClick={() => reload()}>
+            重試
+          </Button>
+        </div>
+      )}
+
       {/* Form Body */}
       <form onSubmit={handleSubmit} noValidate className="flex-1 flex flex-col pt-4">
-        {/* Upload Profile Photo with Persona Accents (Figma node 97:2513 - 97:2532) */}
+        {/* Upload Profile Photo with Persona Accents */}
         <div className="flex flex-col items-center">
           <input
             ref={fileInputRef}
@@ -253,12 +279,12 @@ export function CreateProfilePage({ onSaveProfile }) {
           </Text>
         </div>
 
-        {/* Profile Form Fields (Figma node 97:2533 - 97:2549) */}
+        {/* Profile Form Fields */}
         <div className="mt-5 flex flex-col gap-3">
           <Input
             name="nickname"
             label="暱稱 · 最多 15 字"
-            placeholder="小沐"
+            placeholder={meStatus === 'loading' ? '載入中…' : '小沐'}
             value={nickname}
             onChange={handleNicknameChange}
             maxLength={MAX_NICKNAME_LENGTH}
@@ -311,7 +337,7 @@ export function CreateProfilePage({ onSaveProfile }) {
           />
         </div>
 
-        {/* Privacy Notice (Figma node 97:2550 - 97:2553) */}
+        {/* Privacy Notice */}
         <div className="mt-3.5 flex items-center gap-2">
           <Icon name="lock" size={16} />
           <Text variant="sub" className="text-muted">
@@ -319,7 +345,11 @@ export function CreateProfilePage({ onSaveProfile }) {
           </Text>
         </div>
 
-        {/* Primary CTA (Figma node 97:2554 - 97:2555) */}
+        {submitError && (
+          <p className="mt-3 text-sub text-danger font-medium text-center">{submitError}</p>
+        )}
+
+        {/* Primary CTA */}
         <div className="mt-auto pt-8">
           <Button type="submit" variant="cta" fullWidth loading={isSubmitting}>
             下一步

@@ -47,18 +47,27 @@ function resolveCharacter(id) {
 }
 
 /**
- * Normalize outfit input: supports either an object
- * { hat, flower, eyes, neck, socks, shoes, hand, feetItem }
- * or an array of accessory IDs / names.
+ * Normalize outfit input: supports:
+ * - object: { hat, flower, eyes, neck, socks, shoes, hand, feetItem }
+ * - array of accessory IDs / names: ['beret', 'coffee']
+ * - array of { slot, itemId } objects: [{ slot: 'hat', itemId: 'beret' }]
  */
 function normalizeOutfit(outfit) {
   if (!outfit) return {};
   if (Array.isArray(outfit)) {
     const result = {};
     for (const entry of outfit) {
-      const acc = getAccessory(entry);
-      if (acc && acc.outfitKey) {
-        result[acc.outfitKey] = acc;
+      if (entry && typeof entry === 'object') {
+        const acc = getAccessory(entry.itemId || entry.id);
+        const slotKey = entry.slot || acc?.outfitKey;
+        if (acc && slotKey) {
+          result[slotKey] = acc;
+        }
+      } else {
+        const acc = getAccessory(entry);
+        if (acc && acc.outfitKey) {
+          result[acc.outfitKey] = acc;
+        }
       }
     }
     return result;

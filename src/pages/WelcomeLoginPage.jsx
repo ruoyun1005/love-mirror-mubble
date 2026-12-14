@@ -8,6 +8,7 @@ import {
   Text,
   heroBubblesSvg,
 } from '../design-system';
+import { useAuth } from '../hooks/useAuth';
 
 const MAX_ACCOUNT_LENGTH = 20;
 
@@ -32,15 +33,17 @@ const HERO_PERSONAS = [
 
 /**
  * 01 歡迎與登入 (Figma node 93:1290)
- * Follows updated Love Mirror Bubble Design System with deep indigo persona collage hero & pill CTA.
  */
 export function WelcomeLoginPage({ onAuthenticate }) {
   const navigate = useNavigate();
+  const { login, register } = useAuth();
   const [account, setAccount] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({ account: '', password: '' });
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submittingAction, setSubmittingAction] = useState(null); // 'login' | 'register' | 'demo' | null
+
+  const isSubmitting = Boolean(submittingAction);
 
   const handleAccountChange = (e) => {
     const value = e.target.value.slice(0, MAX_ACCOUNT_LENGTH);
@@ -57,8 +60,8 @@ export function WelcomeLoginPage({ onAuthenticate }) {
     }
   };
 
-  const validate = () => {
-    const trimmedAccount = account.trim();
+  const validate = (accVal = account, pwdVal = password) => {
+    const trimmedAccount = accVal.trim();
     const nextErrors = { account: '', password: '' };
 
     if (!trimmedAccount) {
@@ -67,9 +70,9 @@ export function WelcomeLoginPage({ onAuthenticate }) {
       nextErrors.account = `帳號最多 ${MAX_ACCOUNT_LENGTH} 字`;
     }
 
-    if (!password) {
+    if (!pwdVal) {
       nextErrors.password = '請輸入你的密碼';
-    } else if (password.length < 4) {
+    } else if (pwdVal.length < 4) {
       nextErrors.password = '密碼至少需要 4 個字元';
     }
 
@@ -77,39 +80,77 @@ export function WelcomeLoginPage({ onAuthenticate }) {
     return !nextErrors.account && !nextErrors.password;
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!validate() || isSubmitting) return;
+  const applyAuthError = (err) => {
+    const msg = err?.message || '操作失敗，請稍後再試';
+    if (msg.includes('帳號')) {
+      setErrors({ account: msg, password: '' });
+    } else {
+      setErrors({ account: '', password: msg });
+    }
+  };
 
-    setIsSubmitting(true);
+  const handleLogin = async (e, overrideCreds = null, actionName = 'login') => {
+    if (e) e.preventDefault();
+    if (isSubmitting) return;
+
+    const acc = overrideCreds ? overrideCreds.account : account;
+    const pwd = overrideCreds ? overrideCreds.password : password;
+    if (!validate(acc, pwd)) return;
+
+    setSubmittingAction(actionName);
+    try {
+      const credentials = { account: acc.trim(), password: pwd };
+      if (typeof onAuthenticate === 'function') {
+        await onAuthenticate(credentials);
+        navigate('/explore', { replace: true });
+        return;
+      }
+      const res = await login(credentials);
+      navigate(res.profileComplete ? '/explore' : '/create-profile', { replace: true });
+    } catch (err) {
+      applyAuthError(err);
+    } finally {
+      setSubmittingAction(null);
+    }
+  };
+
+  const handleRegister = async () => {
+    if (isSubmitting) return;
+    if (!validate()) return;
+
+    setSubmittingAction('register');
     try {
       const credentials = { account: account.trim(), password };
       if (typeof onAuthenticate === 'function') {
         await onAuthenticate(credentials);
-      } else {
-        sessionStorage.setItem('loveBubbleAccount', credentials.account);
+        navigate('/create-profile', { replace: true });
+        return;
       }
-      const hasProfile = Boolean(sessionStorage.getItem('loveBubbleProfile'));
-      navigate(hasProfile ? '/explore' : '/create-profile');
+      await register(credentials);
+      navigate('/create-profile', { replace: true });
     } catch (err) {
-      setErrors((prev) => ({
-        ...prev,
-        password: err?.message || '登入失敗，請稍後再試',
-      }));
+      applyAuthError(err);
     } finally {
-      setIsSubmitting(false);
+      setSubmittingAction(null);
     }
+  };
+
+  const handleDemoLogin = async () => {
+    if (isSubmitting) return;
+    setAccount('demo');
+    setPassword('1234');
+    setErrors({ account: '', password: '' });
+    await handleLogin(null, { account: 'demo', password: '1234' }, 'demo');
   };
 
   return (
     <SafeAreaLayout padded={false} contentClassName="pt-0">
-      {/* Top Deep-Indigo Persona Collage Hero (Figma node 96:2417 - 96:2580) */}
+      {/* Top Deep-Indigo Persona Collage Hero */}
       <section
         aria-label="戀愛魔鏡泡泡歡迎視覺"
         className="relative w-full h-[470px] bg-hero-gradient overflow-hidden shrink-0"
       >
         <div className="relative mx-auto w-full max-w-[402px] h-full">
-          {/* 16 Geometric Shape Personas Collage */}
           {HERO_PERSONAS.map((item) => (
             <div
               key={item.id}
@@ -125,13 +166,11 @@ export function WelcomeLoginPage({ onAuthenticate }) {
             </div>
           ))}
 
-          {/* Bottom Fade Gradient for Text Contrast */}
           <div
             aria-hidden="true"
             className="absolute inset-x-0 bottom-0 h-[140px] bg-hero-fade pointer-events-none z-10"
           />
 
-          {/* Floating Bubbles & Sparkles Overlay */}
           <img
             src={heroBubblesSvg}
             alt=""
@@ -139,7 +178,6 @@ export function WelcomeLoginPage({ onAuthenticate }) {
             className="absolute inset-x-[24px] top-[110px] w-[361px] h-auto pointer-events-none z-10"
           />
 
-          {/* Title & Tagline */}
           <div className="absolute inset-x-0 bottom-[32px] z-20 flex flex-col items-center px-6 text-center">
             <h1 className="font-display text-[40px] leading-[1.2] text-white tracking-wide whitespace-nowrap">
               戀愛魔鏡泡泡
@@ -151,9 +189,9 @@ export function WelcomeLoginPage({ onAuthenticate }) {
         </div>
       </section>
 
-      {/* Bottom Rounded Form Sheet (Figma node 96:2581 - 96:2590) */}
+      {/* Bottom Rounded Form Sheet */}
       <form
-        onSubmit={handleSubmit}
+        onSubmit={handleLogin}
         noValidate
         className="relative z-20 -mt-[20px] flex-1 flex flex-col bg-canvas rounded-t-[28px] px-6 pt-8 pb-8"
       >
@@ -194,11 +232,38 @@ export function WelcomeLoginPage({ onAuthenticate }) {
           />
         </div>
 
-        <div className="mt-7 flex flex-col items-center gap-4">
-          <Button type="submit" variant="cta" fullWidth loading={isSubmitting}>
-            登入 / 註冊帳號
+        <div className="mt-6 flex flex-col items-center gap-3">
+          <Button
+            type="submit"
+            variant="cta"
+            fullWidth
+            loading={submittingAction === 'login' || submittingAction === 'demo'}
+            disabled={isSubmitting}
+          >
+            登入
           </Button>
-          <Text variant="caption" className="text-hint text-center">
+
+          <button
+            type="button"
+            disabled={isSubmitting}
+            onClick={handleDemoLogin}
+            className="text-sub font-bold text-primary hover:underline cursor-pointer disabled:opacity-50 py-0.5"
+          >
+            使用示範帳號登入
+          </button>
+
+          <Button
+            type="button"
+            variant="secondary"
+            fullWidth
+            loading={submittingAction === 'register'}
+            disabled={isSubmitting}
+            onClick={handleRegister}
+          >
+            註冊新帳號
+          </Button>
+
+          <Text variant="caption" className="text-hint text-center pt-1">
             繼續即表示你已年滿 18 歲，並同意服務條款與隱私政策
           </Text>
         </div>
