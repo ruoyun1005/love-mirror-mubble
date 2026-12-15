@@ -22,6 +22,7 @@ CREATE TABLE profile (
 
 CREATE TABLE quiz (
   quiz_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,             -- 前端用的文字代碼，例如 'intimacy'
   name VARCHAR(20) NOT NULL,
   category VARCHAR(10) NOT NULL,
   description VARCHAR(100) NOT NULL
@@ -29,6 +30,7 @@ CREATE TABLE quiz (
 
 CREATE TABLE per_tag (
   ptag_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,             -- 前端用的文字代碼，例如 'tag-commitment'
   ptag_name VARCHAR(10) NOT NULL,
   description VARCHAR(100) NOT NULL,
   quiz_id INT REFERENCES quiz(quiz_id),
@@ -91,6 +93,14 @@ CREATE TABLE quiz_fills (
 CREATE TABLE calculate (
   ptag_id INT NOT null REFERENCES per_tag(ptag_id),
   target_tag_id INT NOT null REFERENCES per_tag(ptag_id),
-  score INT NOT NULL,
-  PRIMARY KEY (ptag_id, target_tag_id)
+  score INT NOT NULL CHECK (score BETWEEN 0 AND 100),
+  PRIMARY KEY (ptag_id, target_tag_id),
+  CHECK (ptag_id <= target_tag_id)       -- 分數沒有方向性：每組只存一列，小的 id 在前
 );
+
+-- 兩個方向都查得到的契合度（查詢配對分數時用這個，不直接查 calculate）
+CREATE VIEW compatibility AS
+SELECT ptag_id, target_tag_id, score FROM calculate
+UNION ALL
+SELECT target_tag_id, ptag_id, score FROM calculate
+WHERE ptag_id <> target_tag_id;
