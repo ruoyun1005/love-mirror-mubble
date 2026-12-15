@@ -22,7 +22,8 @@ import { DevMockPanel } from './components/DevMockPanel';
 import { useAuth } from './hooks/useAuth';
 
 function RequireAuth({ children }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) return null; // 還在確認登入狀態（例如重新整理後），先不渲染
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
@@ -30,7 +31,8 @@ function RequireAuth({ children }) {
 }
 
 function GuestOnly({ children }) {
-  const { isAuthenticated, profileComplete } = useAuth();
+  const { isAuthenticated, profileComplete, loading } = useAuth();
+  if (loading) return null;
   if (isAuthenticated) {
     return <Navigate to={profileComplete ? '/explore' : '/create-profile'} replace />;
   }

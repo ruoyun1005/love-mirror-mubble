@@ -10,7 +10,13 @@ import {
 } from '../design-system';
 import { useAuth } from '../hooks/useAuth';
 
-const MAX_ACCOUNT_LENGTH = 20;
+const MAX_ACCOUNT_LENGTH = 100;
+const EMAIL_PATTERN = /^\S+@\S+\.\S+$/;
+const MIN_PASSWORD_LENGTH = 6; // Supabase 預設的密碼最小長度
+
+// 示範帳號：需先在 Supabase → Authentication → Users 建立（與 authApi 的 DEMO_EMAIL 相同）
+const DEMO_EMAIL = 'demo@lovemirror.app';
+const DEMO_PASSWORD = 'demo1234';
 
 const HERO_PERSONAS = [
   { id: 'fox', size: 150, left: -55, top: -2, rotate: -15 },
@@ -65,15 +71,15 @@ export function WelcomeLoginPage({ onAuthenticate }) {
     const nextErrors = { account: '', password: '' };
 
     if (!trimmedAccount) {
-      nextErrors.account = '請輸入你的帳號';
-    } else if (trimmedAccount.length > MAX_ACCOUNT_LENGTH) {
-      nextErrors.account = `帳號最多 ${MAX_ACCOUNT_LENGTH} 字`;
+      nextErrors.account = '請輸入你的 Email 帳號';
+    } else if (!EMAIL_PATTERN.test(trimmedAccount)) {
+      nextErrors.account = '帳號必須是正確的 Email 格式';
     }
 
     if (!pwdVal) {
       nextErrors.password = '請輸入你的密碼';
-    } else if (pwdVal.length < 4) {
-      nextErrors.password = '密碼至少需要 4 個字元';
+    } else if (pwdVal.length < MIN_PASSWORD_LENGTH) {
+      nextErrors.password = `密碼至少需要 ${MIN_PASSWORD_LENGTH} 個字元`;
     }
 
     setErrors(nextErrors);
@@ -137,10 +143,10 @@ export function WelcomeLoginPage({ onAuthenticate }) {
 
   const handleDemoLogin = async () => {
     if (isSubmitting) return;
-    setAccount('demo');
-    setPassword('1234');
+    setAccount(DEMO_EMAIL);
+    setPassword(DEMO_PASSWORD);
     setErrors({ account: '', password: '' });
-    await handleLogin(null, { account: 'demo', password: '1234' }, 'demo');
+    await handleLogin(null, { account: DEMO_EMAIL, password: DEMO_PASSWORD }, 'demo');
   };
 
   return (
@@ -198,13 +204,13 @@ export function WelcomeLoginPage({ onAuthenticate }) {
         <div className="flex flex-col gap-3.5">
           <Input
             name="account"
-            label="帳號 · 最多 20 字"
-            placeholder="輸入你的帳號"
+            type="email"
+            label="Email 帳號"
+            placeholder="輸入你的 Email"
             value={account}
             onChange={handleAccountChange}
             maxLength={MAX_ACCOUNT_LENGTH}
-            showCount
-            autoComplete="username"
+            autoComplete="email"
             error={errors.account}
             inputClassName="h-[50px]"
           />
