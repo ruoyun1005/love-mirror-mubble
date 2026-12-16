@@ -1,39 +1,3 @@
-GRANT SELECT ON quiz TO authenticated;
-GRANT SELECT ON question TO authenticated;
-GRANT SELECT ON option TO authenticated;
-GRANT SELECT ON per_tag TO authenticated;
-GRANT SELECT ON calculate TO authenticated;
-GRANT SELECT ON slot TO authenticated;
-GRANT SELECT ON item TO authenticated;
-GRANT SELECT ON achievement TO authenticated;
-GRANT SELECT ON "user" TO authenticated;
-GRANT UPDATE (username, gender, birthdate, photo, location, bio) ON "user" TO authenticated;
-GRANT SELECT ON quiz_fills TO authenticated;
-GRANT SELECT ON gets TO authenticated;
-GRANT SELECT ON owns TO authenticated;
-GRANT SELECT ON earns TO authenticated;
-GRANT SELECT ON matchrequest TO authenticated;
-GRANT SELECT ON chatroom TO authenticated;
-
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
-GRANT SELECT, INSERT ON message TO authenticated;
-GRANT SELECT ON equips TO authenticated;
-
-
-GRANT EXECUTE ON FUNCTION submit_quiz TO authenticated;
-GRANT EXECUTE ON FUNCTION get_best_match_users TO authenticated;
-GRANT EXECUTE ON FUNCTION get_recommendations TO authenticated;
-GRANT EXECUTE ON FUNCTION get_compatibility TO authenticated;
-
-
-GRANT EXECUTE ON FUNCTION send_match_request TO authenticated;
-GRANT EXECUTE ON FUNCTION respond_match_request TO authenticated;
-
-
-GRANT EXECUTE ON FUNCTION buy_item TO authenticated;
-GRANT EXECUTE ON FUNCTION equip_item TO authenticated;
-
-
 --RLS POLICTY
 --
 ---
@@ -321,3 +285,42 @@ as PERMISSIVE
 for SELECT
 to authenticated
 using (true);
+
+
+
+----GRANT
+GRANT SELECT ON quiz TO authenticated;
+GRANT SELECT ON question TO authenticated;
+GRANT SELECT ON option TO authenticated;
+GRANT SELECT ON per_tag TO authenticated;
+GRANT SELECT ON calculate TO authenticated;
+GRANT SELECT ON slot TO authenticated;
+GRANT SELECT ON item TO authenticated;
+GRANT SELECT ON achievement TO authenticated;
+GRANT SELECT ON "user" TO authenticated;
+GRANT UPDATE (username, gender, birthdate, photo, location, bio) ON "user" TO authenticated;
+GRANT SELECT ON quiz_fills TO authenticated;
+GRANT SELECT ON gets TO authenticated;
+GRANT SELECT ON owns TO authenticated;
+GRANT SELECT ON earns TO authenticated;
+GRANT SELECT ON matchrequest TO authenticated;
+GRANT SELECT ON chatroom TO authenticated;
+
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
+GRANT SELECT, INSERT ON message TO authenticated;
+GRANT SELECT ON equips TO authenticated;
+
+
+GRANT EXECUTE ON FUNCTION submit_quiz TO authenticated;
+GRANT EXECUTE ON FUNCTION get_best_match_users TO authenticated;
+GRANT EXECUTE ON FUNCTION get_recommendations TO authenticated;
+GRANT EXECUTE ON FUNCTION get_compatibility TO authenticated;
+
+
+GRANT EXECUTE ON FUNCTION send_match_request TO authenticated;
+GRANT EXECUTE ON FUNCTION respond_match_request TO authenticated;
+
+
+GRANT EXECUTE ON FUNCTION buy_item TO authenticated;
+GRANT EXECUTE ON FUNCTION equip_item TO authenticated;
+
