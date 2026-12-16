@@ -9,6 +9,12 @@ DROP TABLE IF EXISTS per_tag CASCADE;
 DROP TABLE IF EXISTS gets CASCADE;
 DROP TABLE IF EXISTS quiz_fills CASCADE;
 DROP TABLE IF EXISTS calculate CASCADE;
+DROP TABLE IF EXISTS item CASCADE;
+DROP TABLE IF EXISTS achievement CASCADE;
+DROP TABLE IF EXISTS owns CASCADE;
+DROP TABLE IF EXISTS earns CASCADE;
+DROP TABLE IF EXISTS equips CASCADE;
+DROP TABLE IF EXISTS coin_ledger CASCADE;
 
 
 CREATE TABLE profile (
@@ -116,7 +122,7 @@ CREATE TABLE item(
     name VARCHAR(100) NOT NULL,
     slot VARCHAR(20) NOT NULL CHECK (slot IN ('hat', 'flower', 'eyes', 'neck', 'socks', 'shoes', 'hand', 'feetItem')),
     price INT NOT NULL DEFAULT 0 CHECK (price >= 0),
-    is_starter BOOLEAN NOT NULL DEFAULT FALSE,  --預設沒有配件
+    is_starter BOOLEAN NOT NULL DEFAULT FALSE  --預設沒有配件
 );
 
 CREATE TABLE achievement(
@@ -124,6 +130,45 @@ CREATE TABLE achievement(
     code TEXT NOT NULL UNIQUE,
     name VARCHAR(100) NOT NULL,
     description TEXT,
-    reward_coins INT NOT NULL DEFAULT 0 CHECK (reward_coins >= 0),
+    reward_coins INT NOT NULL DEFAULT 0 CHECK (reward_coins >= 0)
 );
 
+CREATE TABLE owns (
+    user_id UUID NOT NULL,
+    item_id INT NOT NULL,
+    owned_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, item_id),
+    FOREIGN KEY (user_id) REFERENCES profile(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (item_id) REFERENCES item(item_id)
+);
+
+CREATE TABLE earns (
+    user_id UUID NOT NULL,
+    achievement_id INT NOT NULL,
+    earned_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, achievement_id),
+    FOREIGN KEY (user_id) REFERENCES profile(user_id) ON DELETE CASCADE, --問一下DELETE CASCADE 是什麼，還有drop那個
+    FOREIGN KEY (achievement_id) REFERENCES achievement(achievement_id)
+);
+
+CREATE TABLE equips (
+    user_id UUID NOT NULL,
+    ptag_id INT NOT NULL,
+    slot VARCHAR(20) NOT NULL CHECK (slot IN ('hat', 'flower', 'eyes', 'neck', 'socks', 'shoes', 'hand', 'feetItem')),
+    item_id INT NOT NULL,
+    PRIMARY KEY (user_id, ptag_id, slot),
+    FOREIGN KEY (user_id, item_id) REFERENCES owns(user_id, item_id),
+    FOREIGN KEY (user_id, ptag_id) REFERENCES gets(user_id, ptag_id)
+);
+
+CREATE TABLE coin_ledger (
+    ledger_id INT GENERATED ALWAYS AS IDENTITY,
+    user_id UUID NOT NULL,
+    reason VARCHAR(100) NOT NULL, --例如'buy_item', 'achievement_reward'
+    amount INT CHECK (amount <> 0), --正數代表收入、負數代表支出
+    source_key TEXT NOT NULL,
+    created_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (ledger_id),
+    FOREIGN KEY (user_id) REFERENCES profile(user_id) ON DELETE CASCADE,
+    UNIQUE (user_id, source_key)
+);
