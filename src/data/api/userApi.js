@@ -6,6 +6,7 @@ import {
   mockDelay,
   mutateState,
 } from '../mock/mockBackend';
+import { saveMyProfile } from '../../api/profile';
 
 function buildMeResponse(state, user) {
   const primary = getUserPrimaryPersona(state, CURRENT_USER_ID);
@@ -102,6 +103,18 @@ export async function updateMe(patch) {
     }
   }
 
+  // 先算出更新後的完整資料，寫進 Supabase 的 profile 表（第一次會新增，之後是更新）
+  const current = getState().users.find((u) => u.id === CURRENT_USER_ID) || {};
+  const merged = { ...current, ...sanitized };
+  await saveMyProfile({
+    username: merged.name,
+    gender: merged.gender,
+    birthdate: merged.birthDate,
+    location: merged.city,
+    bio: merged.bio ? merged.bio : null,
+  });
+
+  // 其他頁面目前還讀假資料，所以假後端也同步更新
   mutateState((s) => ({
     ...s,
     users: s.users.map((u) => (u.id === CURRENT_USER_ID ? { ...u, ...sanitized } : u)),

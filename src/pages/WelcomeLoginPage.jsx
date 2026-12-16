@@ -10,8 +10,13 @@ import {
 } from '../design-system';
 import { useAuth } from '../hooks/useAuth';
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MIN_PASSWORD_LENGTH = 6;
+const MAX_ACCOUNT_LENGTH = 100;
+const EMAIL_PATTERN = /^\S+@\S+\.\S+$/;
+const MIN_PASSWORD_LENGTH = 6; // Supabase 預設的密碼最小長度
+
+// 示範帳號：需先在 Supabase → Authentication → Users 建立（與 authApi 的 DEMO_EMAIL 相同）
+const DEMO_EMAIL = 'demo@lovemirror.app';
+const DEMO_PASSWORD = 'demo1234';
 
 const HERO_PERSONAS = [
   { id: 'fox', size: 150, left: -55, top: -2, rotate: -15 },
@@ -38,18 +43,19 @@ const HERO_PERSONAS = [
 export function WelcomeLoginPage({ onAuthenticate }) {
   const navigate = useNavigate();
   const { login, register } = useAuth();
-  const [email, setEmail] = useState('');
+  const [account, setAccount] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [errors, setErrors] = useState({ email: '', password: '' });
+  const [errors, setErrors] = useState({ account: '', password: '' });
   const [submittingAction, setSubmittingAction] = useState(null); // 'login' | 'register' | 'demo' | null
 
   const isSubmitting = Boolean(submittingAction);
 
-  const handleEmailChange = (e) => {
-    setEmail(e.target.value);
-    if (errors.email) {
-      setErrors((prev) => ({ ...prev, email: '' }));
+  const handleAccountChange = (e) => {
+    const value = e.target.value.slice(0, MAX_ACCOUNT_LENGTH);
+    setAccount(value);
+    if (errors.account) {
+      setErrors((prev) => ({ ...prev, account: '' }));
     }
   };
 
@@ -60,12 +66,14 @@ export function WelcomeLoginPage({ onAuthenticate }) {
     }
   };
 
-  const validate = (emailVal = email, pwdVal = password) => {
-    const normalizedEmail = String(emailVal || '').trim().toLowerCase();
-    const nextErrors = { email: '', password: '' };
+  const validate = (accVal = account, pwdVal = password) => {
+    const trimmedAccount = accVal.trim();
+    const nextErrors = { account: '', password: '' };
 
-    if (!normalizedEmail || !EMAIL_REGEX.test(normalizedEmail)) {
-      nextErrors.email = '請輸入正確的 Email';
+    if (!trimmedAccount) {
+      nextErrors.account = '請輸入你的 Email 帳號';
+    } else if (!EMAIL_PATTERN.test(trimmedAccount)) {
+      nextErrors.account = '帳號必須是正確的 Email 格式';
     }
 
     if (!pwdVal) {
@@ -75,15 +83,15 @@ export function WelcomeLoginPage({ onAuthenticate }) {
     }
 
     setErrors(nextErrors);
-    return !nextErrors.email && !nextErrors.password;
+    return !nextErrors.account && !nextErrors.password;
   };
 
   const applyAuthError = (err) => {
-    const msg = err?.message || '登入失敗，請稍後再試';
-    if (msg.includes('已經註冊過了') || msg.includes('正確的 Email')) {
-      setErrors({ email: msg, password: '' });
+    const msg = err?.message || '操作失敗，請稍後再試';
+    if (msg.includes('帳號')) {
+      setErrors({ account: msg, password: '' });
     } else {
-      setErrors({ email: '', password: msg });
+      setErrors({ account: '', password: msg });
     }
   };
 
@@ -91,13 +99,13 @@ export function WelcomeLoginPage({ onAuthenticate }) {
     if (e) e.preventDefault();
     if (isSubmitting) return;
 
-    const rawEmail = overrideCreds ? overrideCreds.email : email;
+    const acc = overrideCreds ? overrideCreds.account : account;
     const pwd = overrideCreds ? overrideCreds.password : password;
-    if (!validate(rawEmail, pwd)) return;
+    if (!validate(acc, pwd)) return;
 
     setSubmittingAction(actionName);
     try {
-      const credentials = { email: rawEmail.trim().toLowerCase(), password: pwd };
+      const credentials = { account: acc.trim(), password: pwd };
       if (typeof onAuthenticate === 'function') {
         await onAuthenticate(credentials);
         navigate('/explore', { replace: true });
@@ -118,7 +126,7 @@ export function WelcomeLoginPage({ onAuthenticate }) {
 
     setSubmittingAction('register');
     try {
-      const credentials = { email: email.trim().toLowerCase(), password };
+      const credentials = { account: account.trim(), password };
       if (typeof onAuthenticate === 'function') {
         await onAuthenticate(credentials);
         navigate('/create-profile', { replace: true });
@@ -135,10 +143,10 @@ export function WelcomeLoginPage({ onAuthenticate }) {
 
   const handleDemoLogin = async () => {
     if (isSubmitting) return;
-    setEmail('demo@test.com');
-    setPassword('demo1234');
-    setErrors({ email: '', password: '' });
-    await handleLogin(null, { email: 'demo@test.com', password: 'demo1234' }, 'demo');
+    setAccount(DEMO_EMAIL);
+    setPassword(DEMO_PASSWORD);
+    setErrors({ account: '', password: '' });
+    await handleLogin(null, { account: DEMO_EMAIL, password: DEMO_PASSWORD }, 'demo');
   };
 
   return (
@@ -195,15 +203,15 @@ export function WelcomeLoginPage({ onAuthenticate }) {
       >
         <div className="flex flex-col gap-3.5">
           <Input
-            name="email"
+            name="account"
             type="email"
-            inputMode="email"
-            label="Email"
-            placeholder="you@example.com"
-            value={email}
-            onChange={handleEmailChange}
+            label="Email 帳號"
+            placeholder="輸入你的 Email"
+            value={account}
+            onChange={handleAccountChange}
+            maxLength={MAX_ACCOUNT_LENGTH}
             autoComplete="email"
-            error={errors.email}
+            error={errors.account}
             inputClassName="h-[50px]"
           />
 

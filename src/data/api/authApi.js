@@ -1,69 +1,73 @@
-// 之後改用 supabase.auth.signUp / signInWithPassword / signOut / getSession
-import {
-  getSessionSync,
-  isValidEmail,
-  loginAccountInMock,
-  logoutAccountInMock,
-  mockDelay,
-  normalizeEmail,
-  registerAccountInMock,
-} from '../mock/mockBackend';
-
-const MIN_PASSWORD_LENGTH = 6;
+import * as auth from '../../api/auth';
+import { DEMO_ACCOUNT, switchMockAccount } from '../mock/mockBackend';
 
 /**
- * 註冊新帳號（建立全新空帳號並產生 UUID，設定登入狀態）
- * 密碼僅存在 localStorage 假後端供展示，之後改用 supabase.auth.signUp
- * @param {{ email: string, password: string }} credentials
- * @returns {Promise<{ userId: string, email: string, isNew: true }>}
+ * 登入相關 API：轉接到 src/api/auth.ts（Supabase Auth）
+ * 錯誤時 throw new Error(中文訊息)
  */
-export async function register({ email, password }) {
-  // TODO: 之後改用 supabase.auth.signUp({ email, password })
-  await mockDelay(300, 500);
-  const normalized = normalizeEmail(email);
-  if (!isValidEmail(normalized)) {
-    throw new Error('請輸入正確的 Email');
-  }
-  if (!password || password.length < MIN_PASSWORD_LENGTH) {
-    throw new Error(`密碼至少需要 ${MIN_PASSWORD_LENGTH} 個字元`);
-  }
-  return registerAccountInMock({ email: normalized, password });
+
+// 示範帳號：需先在 Supabase → Authentication → Users 建立，profile 表也要有一列
+export const DEMO_EMAIL = 'demo@lovemirror.app';
+
+// 其他頁面目前仍使用假資料（mockBackend）；登入後讓假後端切到同一個帳號，避免畫面變空
+// 示範帳號對應假後端內建的 demo 資料
+function syncMockAccount(account) {
+  switchMockAccount(account === DEMO_EMAIL ? DEMO_ACCOUNT : account);
 }
 
 /**
- * 登入既有帳號（內建示範帳號：demo@test.com / demo1234）
- * 模仿 Supabase Auth：帳號不存在或密碼錯誤一律回傳「Email 或密碼不正確」
- * @param {{ email: string, password: string }} credentials
- * @returns {Promise<{ userId: string, email: string, isNew: false, profileComplete: boolean }>}
+ * 註冊新帳號（成功後直接是登入狀態，接著到 /create-profile 建立個人檔案）
+ * @param {{ account: string, password: string }} credentials account 為 Email
+ * @returns {Promise<{ account: string, isNew: true }>}
  */
-export async function login({ email, password }) {
-  // TODO: 之後改用 supabase.auth.signInWithPassword({ email, password })
-  await mockDelay(300, 500);
-  const normalized = normalizeEmail(email);
-  if (!isValidEmail(normalized)) {
-    throw new Error('請輸入正確的 Email');
-  }
-  if (!password || password.length < MIN_PASSWORD_LENGTH) {
-    throw new Error(`密碼至少需要 ${MIN_PASSWORD_LENGTH} 個字元`);
-  }
-  return loginAccountInMock({ email: normalized, password });
+export async function register({ account, password }) {
+  const res = await auth.register((account || '').trim(), password);
+  syncMockAccount(res.account);
+  return res;
 }
 
 /**
- * 登出目前帳號（清除登入狀態，保留各帳號資料）
+ * 登入既有帳號
+ * @param {{ account: string, password: string }} credentials account 為 Email
+ * @returns {Promise<{ account: string, isNew: false, profileComplete: boolean }>}
+ */
+export async function login({ account, password }) {
+  const res = await auth.login((account || '').trim(), password);
+  syncMockAccount(res.account);
+  return res;
+}
+
+/**
+ * 登出
  * @returns {Promise<void>}
  */
 export async function logout() {
-  // TODO: 之後改用 supabase.auth.signOut()
-  await mockDelay(150, 250);
-  logoutAccountInMock();
+  await auth.logout();
+  switchMockAccount(null);
 }
 
 /**
- * 取得目前登入狀態
- * @returns {{ userId: string, email: string } | null}
+ * 取得目前登入狀態（非同步）
+ * @returns {Promise<{ account: string, userId: string } | null>}
  */
 export function getSession() {
-  // TODO: 之後改用 supabase.auth.getSession()
-  return getSessionSync();
+  return auth.getSession();
+}
+
+/**
+ * profile 表裡是否已有此使用者的個人檔案
+ * @param {string} userId
+ * @returns {Promise<boolean>}
+ */
+export function isProfileComplete(userId) {
+  return auth.isProfileComplete(userId);
+}
+
+/**
+ * 訂閱登入狀態變化
+ * @param {() => void} callback
+ * @returns {() => void} 取消訂閱
+ */
+export function onAuthChange(callback) {
+  return auth.onAuthChange(callback);
 }
