@@ -1,8 +1,8 @@
 /**
- * 共用假後端（唯一資料來源，支援多帳號隔離，模仿 Supabase Auth 形狀）
- * - 每個帳號的狀態存於記憶體與 localStorage (key: mmbubble-mock-v2:<userId>)
- * - 帳號清單存於 localStorage (key: mmbubble-accounts)，內建示範帳號 demo@test.com / demo1234
- * - 登入狀態存於 localStorage (key: mmbubble-session)：{ userId, email }
+ * 共用假後端（唯一資料來源，支援多帳號隔離）
+ * - 真實登入／註冊由 Supabase Auth（src/api/auth.ts）處理，登入後透過 switchMockAccount({ userId, email }) 同步
+ * - 每個使用者的假資料存於記憶體與 localStorage (key: mmbubble-mock-v2:<userId>)
+ * - 內建示範帳號：demo@lovemirror.app / demo1234（登入後載入完整示範假資料）
  * - 提供 subscribe(listener) 讓所有頁面在資料或帳號變動時自動同步
  * - 絕不 import Supabase；未來換真 API 時只需替換 src/data/api/*.js
  */
@@ -11,7 +11,7 @@ export const STORAGE_KEY_PREFIX = 'mmbubble-mock-v2';
 export const LEGACY_STORAGE_PREFIX = 'mmbubble-mock-v1';
 export const ACCOUNTS_STORAGE_KEY = 'mmbubble-accounts';
 export const SESSION_STORAGE_KEY = 'mmbubble-session';
-export const DEMO_EMAIL = 'demo@test.com';
+export const DEMO_ACCOUNT = 'demo@lovemirror.app';
 export const DEMO_PASSWORD = 'demo1234';
 export const DEMO_USER_ID = '00000000-0000-4000-8000-000000000001';
 export const CURRENT_USER_ID = 'me';
@@ -25,17 +25,6 @@ export function normalizeEmail(email) {
 
 export function isValidEmail(email) {
   return EMAIL_REGEX.test(normalizeEmail(email));
-}
-
-function generateUuid() {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = Math.floor(Math.random() * 16);
-    const v = c === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
 }
 
 function getAccountStorageKey(userId) {
@@ -1121,13 +1110,17 @@ function buildEmptyAccountState(email) {
   };
 }
 
+function isDemoAccount(userId, email) {
+  return userId === DEMO_USER_ID || normalizeEmail(email) === DEMO_ACCOUNT;
+}
+
 function buildStateForAccount(userId, email) {
-  if (userId === DEMO_USER_ID || normalizeEmail(email) === DEMO_EMAIL) {
+  if (isDemoAccount(userId, email)) {
     const demoState = buildInitialState();
     return {
       ...demoState,
       users: demoState.users.map((u) =>
-        u.id === CURRENT_USER_ID ? { ...u, email: DEMO_EMAIL } : u,
+        u.id === CURRENT_USER_ID ? { ...u, email: DEMO_ACCOUNT } : u,
       ),
     };
   }
@@ -1135,45 +1128,10 @@ function buildStateForAccount(userId, email) {
 }
 
 // ==========================================
-// 帳號與登入狀態（僅供前端展示，之後改用 Supabase Auth）
+// 假後端 Session 同步（真實登入由 Supabase Auth 處理）
 // ==========================================
 
-function loadAccounts() {
-  const defaultList = [
-    { userId: DEMO_USER_ID, email: DEMO_EMAIL, password: DEMO_PASSWORD },
-  ];
-  if (typeof window === 'undefined') return defaultList;
-  try {
-    const raw = window.localStorage.getItem(ACCOUNTS_STORAGE_KEY);
-    if (!raw) {
-      window.localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(defaultList));
-      return defaultList;
-    }
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      const hasDemo = parsed.some((a) => normalizeEmail(a.email) === DEMO_EMAIL);
-      const list = hasDemo ? parsed : [...defaultList, ...parsed];
-      if (!hasDemo) {
-        window.localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(list));
-      }
-      return list;
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return defaultList;
-}
-
-function saveAccounts(list) {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    // ignore storage errors
-  }
-}
-
-export function getSessionSync() {
+function readStoredSession() {
   if (typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
@@ -1234,7 +1192,7 @@ function loadStateForAccount(session) {
   return buildStateForAccount(session.userId, session.email);
 }
 
-let currentSession = getSessionSync();
+let currentSession = readStoredSession();
 let state = loadStateForAccount(currentSession);
 const listeners = new Set();
 
@@ -1273,60 +1231,27 @@ export function isCurrentProfileComplete() {
   return Boolean(me && me.name && me.name.trim() && me.birthDate);
 }
 
-export function registerAccountInMock({ email, password }) {
-  const normalized = normalizeEmail(email);
-  const accounts = loadAccounts();
-  if (accounts.some((a) => normalizeEmail(a.email) === normalized)) {
-    throw new Error('這個 Email 已經註冊過了，請直接登入');
-  }
-  const userId = generateUuid();
-  // 密碼僅存在 localStorage 假後端供展示，之後改用 Supabase Auth
-  saveAccounts([...accounts, { userId, email: normalized, password }]);
-  currentSession = { userId, email: normalized };
-  saveSession(currentSession);
-  state = buildEmptyAccountState(normalized);
-  persist();
-  notify();
-  return { userId, email: normalized, isNew: true };
-}
-
-export function loginAccountInMock({ email, password }) {
-  const normalized = normalizeEmail(email);
-  const accounts = loadAccounts();
-  const found = accounts.find((a) => normalizeEmail(a.email) === normalized);
-  // 模仿 Supabase Auth：不區分帳號不存在或密碼錯誤
-  if (!found || found.password !== password) {
-    throw new Error('Email 或密碼不正確');
-  }
-  currentSession = { userId: found.userId, email: found.email };
-  saveSession(currentSession);
-  state = loadStateForAccount(currentSession);
-  persist();
-  notify();
-  return {
-    userId: found.userId,
-    email: found.email,
-    isNew: false,
-    profileComplete: isCurrentProfileComplete(),
-  };
-}
-
 /**
- * 讓假後端切換到指定帳號（真正的登入改由 Supabase Auth 處理後使用）
- * 傳入 null 代表登出
+ * 讓假後端切換到指定使用者（登入由 Supabase Auth 處理後呼叫）
+ * @param {{ userId: string, email: string } | null} session - 傳入 null 代表登出
  */
-export function switchMockAccount(account) {
-  currentAccount = account || null;
-  saveSession(currentAccount);
-  state = currentAccount ? loadStateForAccount(currentAccount) : buildEmptyAccountState('');
-  persist();
-  notify();
-}
+export function switchMockAccount(session) {
+  if (!session || !session.userId) {
+    currentSession = null;
+    saveSession(null);
+    state = buildEmptyAccountState('');
+    notify();
+    return;
+  }
 
-export function logoutAccountInMock() {
-  currentSession = null;
-  saveSession(null);
-  state = buildEmptyAccountState('');
+  const nextSession = {
+    userId: session.userId,
+    email: normalizeEmail(session.email),
+  };
+  currentSession = nextSession;
+  saveSession(nextSession);
+  state = loadStateForAccount(nextSession);
+  persist();
   notify();
 }
 
@@ -1396,8 +1321,8 @@ export function subscribe(listener) {
 
 export function resetMock() {
   if (!currentSession?.userId) return state;
-  if (currentSession.userId === DEMO_USER_ID) {
-    state = buildStateForAccount(DEMO_USER_ID, DEMO_EMAIL);
+  if (isDemoAccount(currentSession.userId, currentSession.email)) {
+    state = buildStateForAccount(currentSession.userId, DEMO_ACCOUNT);
   } else {
     // 非 demo 帳號重設時保留個人資料（暱稱、性別、生日、地區、自我介紹、頭像），
     // 只清空測驗結果、邀請、好友、聊天、略過紀錄、成就、金幣、穿戴並還原起始配件
