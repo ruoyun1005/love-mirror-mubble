@@ -25,7 +25,7 @@
  */
 
 export type my_profile = {
-  user_id: number
+  user_id: string // 因為是 auth 的 uuid
   username: string
   gender: string
   birthdate: string

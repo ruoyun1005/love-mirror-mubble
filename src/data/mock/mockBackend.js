@@ -1222,6 +1222,18 @@ export function loginAccountInMock({ account, password }) {
   };
 }
 
+/**
+ * 讓假後端切換到指定帳號（真正的登入改由 Supabase Auth 處理後使用）
+ * 傳入 null 代表登出
+ */
+export function switchMockAccount(account) {
+  currentAccount = account || null;
+  saveSession(currentAccount);
+  state = currentAccount ? loadStateForAccount(currentAccount) : buildEmptyAccountState('');
+  persist();
+  notify();
+}
+
 export function logoutAccountInMock() {
   currentAccount = null;
   saveSession(null);

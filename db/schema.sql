@@ -1,323 +1,110 @@
-GRANT SELECT ON quiz TO authenticated;
-GRANT SELECT ON question TO authenticated;
-GRANT SELECT ON option TO authenticated;
-GRANT SELECT ON per_tag TO authenticated;
-GRANT SELECT ON calculate TO authenticated;
-GRANT SELECT ON slot TO authenticated;
-GRANT SELECT ON item TO authenticated;
-GRANT SELECT ON achievement TO authenticated;
-GRANT SELECT ON "user" TO authenticated;
-GRANT UPDATE (username, gender, birthdate, photo, location, bio) ON "user" TO authenticated;
-GRANT SELECT ON quiz_fills TO authenticated;
-GRANT SELECT ON gets TO authenticated;
-GRANT SELECT ON owns TO authenticated;
-GRANT SELECT ON earns TO authenticated;
-GRANT SELECT ON matchrequest TO authenticated;
-GRANT SELECT ON chatroom TO authenticated;
-
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
-GRANT SELECT, INSERT ON message TO authenticated;
-GRANT SELECT ON equips TO authenticated;
+DROP TABLE IF EXISTS profile CASCADE;
+DROP TABLE IF EXISTS message CASCADE;
+DROP TABLE IF EXISTS matchrequest CASCADE;
+DROP TABLE IF EXISTS chatroom CASCADE;
+DROP TABLE IF EXISTS quiz CASCADE;
+DROP TABLE IF EXISTS question CASCADE;
+DROP TABLE IF EXISTS option CASCADE;
+DROP TABLE IF EXISTS per_tag CASCADE;
+DROP TABLE IF EXISTS gets CASCADE;
+DROP TABLE IF EXISTS quiz_fills CASCADE;
+DROP TABLE IF EXISTS calculate CASCADE;
 
 
-GRANT EXECUTE ON FUNCTION submit_quiz TO authenticated;
-GRANT EXECUTE ON FUNCTION get_best_match_users TO authenticated;
-GRANT EXECUTE ON FUNCTION get_recommendations TO authenticated;
-GRANT EXECUTE ON FUNCTION get_compatibility TO authenticated;
-
-
-GRANT EXECUTE ON FUNCTION send_match_request TO authenticated;
-GRANT EXECUTE ON FUNCTION respond_match_request TO authenticated;
-
-
-GRANT EXECUTE ON FUNCTION buy_item TO authenticated;
-GRANT EXECUTE ON FUNCTION equip_item TO authenticated;
-
-
---RLS POLICTY
---
----
---user 的 rls policy
-ALTER TABLE profile ENABLE ROW LEVEL SECURITY;
---
---select
-CREATE POLICY "Enable read access for users based on user_id"
-ON "profile"
-as permissive
-FOR select
-TO authenticated
-USING (user_id = (select auth.uid()));
---
---update
-CREATE POLICY "Enable update profile for users based on user_id"
-ON "profile"
-as permissive
-FOR UPDATE
-TO authenticated
-USING ( user_id = (select auth.uid()) )
-WITH CHECK ( user_id = (select auth.uid()) );
---
---
---matchrequest 的 rls policy
-ALTER TABLE matchrequest ENABLE ROW LEVEL SECURITY;
---
---select
-CREATE POLICY "Enable read access for users based on sender_id or receiver_id"
-ON "matchrequest"
-as permissive
-FOR select
-TO authenticated
-USING ( sender_id = (select auth.uid()) or receiver_id = (select auth.uid()) );
---
---insert
-CREATE POLICY "Enable insert for users based on sender_id"
-ON "matchrequest"
-as permissive
-FOR insert
-TO authenticated
-WITH CHECK ( sender_id = (select auth.uid()) AND sender_id <> receiver_id);
---
---
---message 的 rls policy
-ALTER TABLE message ENABLE ROW LEVEL SECURITY;
---
---select
-CREATE POLICY "Enable read access for users based on Room_ID"
-ON "message"
-as permissive
-FOR select
-TO authenticated
-USING ( is_room_member(room_id));
---
---insert
-CREATE POLICY "Enable insert for users based on Room_ID and user_id"
-ON "message"
-as permissive
-FOR insert
-TO authenticated
-WITH CHECK ( is_room_member(room_id) and user_id = (select auth.uid()));
---
---
---chatroom 的 rls policy
-ALTER TABLE chatroom ENABLE ROW LEVEL SECURITY;
---
---select
-CREATE POLICY "Enable read access for users based on Room_ID"
-ON "chatroom"
-as permissive
-FOR select
-TO authenticated
-USING ( is_room_member(room_id));
---
---
---storage 的 rls policy
-ALTER TABLE storage ENABLE ROW LEVEL SECURITY;
---
---select
-CREATE POLICY "Enable read access profile for all users"
-ON storage.objects
-as permissive
-FOR SELECT
-TO public
-USING (bucket_id IN ('avatars', 'items'));
---
---insert
-CREATE POLICY "Enable insert for users based on user_id"
-ON storage.objects
-FOR INSERT
-TO authenticated
-WITH CHECK (
-  bucket_id = 'avatars' AND
-  (storage.foldername(name))[1] = (select auth.uid()::text)
+CREATE TABLE profile (
+  user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  gender TEXT NOT NULL CHECK (gender IN ('unspecified', 'female', 'male', 'non-binary', 'other')),
+  birthdate  DATE NOT NULL,
+  photo TEXT, 
+  location VARCHAR(10) NOT NULL,
+  bio TEXT 
 );
---
---update
-CREATE POLICY "Enable update for users based on user_id"
-ON storage.objects
-FOR update
-TO authenticated
-USING (bucket_id IN ('avatars') AND (storage.foldername(name))[1] = (select auth.uid()::text))
-WITH CHECK (
-  bucket_id = 'avatars' AND
-  (storage.foldername(name))[1] = (select auth.uid()::text)
+
+CREATE TABLE quiz (
+  quiz_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,             -- 前端用的文字代碼，例如 'intimacy'
+  name VARCHAR(20) NOT NULL,
+  category VARCHAR(10) NOT NULL,
+  description VARCHAR(100) NOT NULL
 );
---
---delete
-CREATE POLICY "Enable delete for users based on user_id"
-ON storage.objects
-FOR delete
-TO authenticated
-USING (bucket_id IN ('avatars') AND (storage.foldername(name))[1] = (select auth.uid()::text));
---
---
---quiz_fills 的 rls policy
-ALTER TABLE quiz_fills ENABLE ROW LEVEL SECURITY;
---
---select
-CREATE POLICY "Enable read access for users based on user_id"
-ON "quiz_fills"
-as permissive
-FOR select
-TO authenticated
-USING ( user_id = (select auth.uid()) );
---
---
---equips 的 rls policy
-ALTER TABLE equips ENABLE ROW LEVEL SECURITY;
---
---select
-CREATE POLICY "Enable read access profile for users based on user_id"
-ON "equips"
-as permissive
-FOR SELECT
-TO authenticated
-USING ( user_id = (select auth.uid()) );
---
---insert
-CREATE POLICY "Enable insert for users based on user_id"
-ON "equips"
-as permissive
-FOR INSERT
-TO authenticated
-WITH CHECK ( user_id = (select auth.uid()) );
---
---update
-CREATE POLICY "Enable update profile for users based on user_id"
-ON "equips"
-as permissive
-FOR UPDATE
-TO authenticated
-USING ( user_id = (select auth.uid()) )
-WITH CHECK ( user_id = (select auth.uid()) );
---
---
---owns 的 rls policy
-ALTER TABLE owns ENABLE ROW LEVEL SECURITY;
---
---select
-CREATE POLICY "Enable read access profile for users based on user_id"
-ON "owns"
-as permissive
-FOR SELECT
-TO authenticated
-USING ( user_id = (select auth.uid()) );
---
---
---earns 的 rls policy
-ALTER TABLE earns ENABLE ROW LEVEL SECURITY;
---
---select
-CREATE POLICY "Enable read access profile for users based on user_id"
-ON "earns"
-as permissive
-FOR SELECT
-TO authenticated
-USING ( user_id = (select auth.uid()) );
---
---
---quiz 的 rls policy
-ALTER TABLE quiz ENABLE ROW LEVEL SECURITY;
---
---select
-create policy "Enable read access for all users"
-on quiz
-as PERMISSIVE
-for SELECT
-to authenticated
-using (true);
---
---
---question 的 rls policy
-ALTER TABLE question ENABLE ROW LEVEL SECURITY;
---
---select
-create policy "Enable read access for all users"
-on question
-as PERMISSIVE
-for SELECT
-to authenticated
-using (true);
---
---
---option 的 rls policy
-ALTER TABLE option ENABLE ROW LEVEL SECURITY;
---
---select
-create policy "Enable read access for all users"
-on option
-as PERMISSIVE
-for SELECT
-to authenticated
-using (true);
---
---
---per_tag 的 rls policy
-ALTER TABLE per_tag ENABLE ROW LEVEL SECURITY;
---
---select
-create policy "Enable read access for all users"
-on per_tag
-as PERMISSIVE
-for SELECT
-to authenticated
-using (true);
---
---
---calculate 的 rls policy
-ALTER TABLE calculate ENABLE ROW LEVEL SECURITY;
---
---select
-create policy "Enable read access for all users"
-on calculate
-as PERMISSIVE
-for SELECT
-to authenticated
-using (true);
---
---
---gets 的 rls policy
-ALTER TABLE gets ENABLE ROW LEVEL SECURITY;
---
---select
-create policy "Enable read access for all users"
-on gets
-as PERMISSIVE
-for SELECT
-to authenticated
-using (true);
---
---
---slot 的 rls policy
-ALTER TABLE slot ENABLE ROW LEVEL SECURITY;
---
---select
-create policy "Enable read access for all users"
-on slot
-as PERMISSIVE
-for SELECT
-to authenticated
-using (true);
---
---
---achievement 的 rls policy
-ALTER TABLE achievement ENABLE ROW LEVEL SECURITY;
---
---select
-create policy "Enable read access for all users"
-on achievement
-as PERMISSIVE
-for SELECT
-to authenticated
-using (true);
---
---
---item 的 rls policy
-ALTER TABLE item ENABLE ROW LEVEL SECURITY;
---
---select
-create policy "Enable read access for all users"
-on item
-as PERMISSIVE
-for SELECT
-to authenticated
-using (true);
+
+CREATE TABLE per_tag (
+  ptag_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,             -- 前端用的文字代碼，例如 'tag-commitment'
+  ptag_name VARCHAR(10) NOT NULL,
+  description VARCHAR(100) NOT NULL,
+  quiz_id INT REFERENCES quiz(quiz_id),
+  UNIQUE (quiz_id, ptag_name),
+  UNIQUE (ptag_id, quiz_id)
+);
+
+ CREATE TABLE question (
+  ques_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  quiz_id INT NOT NULL REFERENCES quiz(quiz_id),
+  seq INT NOT NULL,                      -- 題目在測驗中的順序（1、2、3…）
+  ques_text TEXT NOT NULL,
+  UNIQUE (quiz_id, seq)
+);
+
+CREATE TABLE option (
+  option_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  ques_id INT NOT NULL REFERENCES question(ques_id),
+  seq INT NOT NULL,                      -- 選項在題目中的順序（1、2、3、4）
+  option_text TEXT NOT NULL,
+  ptag_id INT NOT NULL REFERENCES per_tag(ptag_id),
+  UNIQUE (ques_id, seq)
+);
+
+CREATE TABLE matchrequest (
+  match_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  request_time timestamptz DEFAULT now() NOT NULL,
+  end_time timestamptz  DEFAULT now() NOT NULL,
+  receiver_id uuid REFERENCES profile(user_id) NOT NULL,
+  sender_id uuid REFERENCES profile(user_id) NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'Pending',
+  icebreaker_message VARCHAR(100)
+);
+
+CREATE TABLE chatroom (
+  room_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  created_time timestamp NOT NULL,
+  match_id INT UNIQUE REFERENCES matchrequest(match_id) NOT NULL
+);
+
+CREATE TABLE message (
+  message_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  message_text TEXT NOT NULL,
+  send_time timestamp NOT NULL,
+  user_id  uuid REFERENCES profile(user_id) NOT NULL,
+  room_id INT REFERENCES chatroom(room_id) NOT NULL
+);
+
+CREATE TABLE gets (
+  user_id  uuid NOT NULL REFERENCES profile(user_id),
+  ptag_id  INT  NOT NULL REFERENCES per_tag(ptag_id),
+  get_time timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, ptag_id)
+);
+
+CREATE TABLE quiz_fills (
+  user_id uuid NOT null REFERENCES profile(user_id),
+  quiz_id INT NOT null REFERENCES quiz(quiz_id),
+  ptag_id INT NOT null REFERENCES per_tag(ptag_id),
+  PRIMARY KEY (user_id, quiz_id),
+  FOREIGN KEY (ptag_id, quiz_id) REFERENCES per_tag(ptag_id, quiz_id)
+);
+
+CREATE TABLE calculate (
+  ptag_id INT NOT null REFERENCES per_tag(ptag_id),
+  target_tag_id INT NOT null REFERENCES per_tag(ptag_id),
+  score INT NOT NULL CHECK (score BETWEEN 0 AND 100),
+  PRIMARY KEY (ptag_id, target_tag_id),
+  CHECK (ptag_id <= target_tag_id)       -- 分數沒有方向性：每組只存一列，小的 id 在前
+);
+
+-- 兩個方向都查得到的契合度（查詢配對分數時用這個，不直接查 calculate）
+CREATE VIEW compatibility AS
+SELECT ptag_id, target_tag_id, score FROM calculate
+UNION ALL
+SELECT target_tag_id, ptag_id, score FROM calculate
+WHERE ptag_id <> target_tag_id;
