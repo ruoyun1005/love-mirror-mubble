@@ -1,65 +1,73 @@
-import {
-  getSessionSync,
-  loginAccountInMock,
-  logoutAccountInMock,
-  mockDelay,
-  registerAccountInMock,
-} from '../mock/mockBackend';
+import * as auth from '../../api/auth';
+import { DEMO_ACCOUNT, switchMockAccount } from '../mock/mockBackend';
 
 /**
- * 註冊新帳號（建立全新空帳號並設定登入狀態）
- * 密碼僅存在 localStorage 假後端供展示，之後改接真正的登入 API
- * @param {{ account: string, password: string }} credentials
+ * 登入相關 API：轉接到 src/api/auth.ts（Supabase Auth）
+ * 錯誤時 throw new Error(中文訊息)
+ */
+
+// 示範帳號：需先在 Supabase → Authentication → Users 建立，profile 表也要有一列
+export const DEMO_EMAIL = 'demo@lovemirror.app';
+
+// 其他頁面目前仍使用假資料（mockBackend）；登入後讓假後端切到同一個帳號，避免畫面變空
+// 示範帳號對應假後端內建的 demo 資料
+function syncMockAccount(account) {
+  switchMockAccount(account === DEMO_EMAIL ? DEMO_ACCOUNT : account);
+}
+
+/**
+ * 註冊新帳號（成功後直接是登入狀態，接著到 /create-profile 建立個人檔案）
+ * @param {{ account: string, password: string }} credentials account 為 Email
  * @returns {Promise<{ account: string, isNew: true }>}
  */
 export async function register({ account, password }) {
-  // TODO: 之後改接真正的後端註冊 API（由資料庫負責人提供）
-  await mockDelay(300, 500);
-  const trimmed = (account || '').trim();
-  if (!trimmed) {
-    throw new Error('請輸入你的帳號');
-  }
-  if (!password || password.length < 4) {
-    throw new Error('密碼至少需要 4 個字元');
-  }
-  return registerAccountInMock({ account: trimmed, password });
+  const res = await auth.register((account || '').trim(), password);
+  syncMockAccount(res.account);
+  return res;
 }
 
 /**
- * 登入既有帳號（載入該帳號的資料並設定登入狀態）
- * 內建示範帳號：demo / 1234
- * 密碼僅存在 localStorage 假後端供展示，之後改接真正的登入 API
- * @param {{ account: string, password: string }} credentials
+ * 登入既有帳號
+ * @param {{ account: string, password: string }} credentials account 為 Email
  * @returns {Promise<{ account: string, isNew: false, profileComplete: boolean }>}
  */
 export async function login({ account, password }) {
-  // TODO: 之後改接真正的後端登入 API（由資料庫負責人提供）
-  await mockDelay(300, 500);
-  const trimmed = (account || '').trim();
-  if (!trimmed) {
-    throw new Error('請輸入你的帳號');
-  }
-  if (!password || password.length < 4) {
-    throw new Error('密碼至少需要 4 個字元');
-  }
-  return loginAccountInMock({ account: trimmed, password });
+  const res = await auth.login((account || '').trim(), password);
+  syncMockAccount(res.account);
+  return res;
 }
 
 /**
- * 登出目前帳號（清除登入狀態，保留各帳號資料）
+ * 登出
  * @returns {Promise<void>}
  */
 export async function logout() {
-  // TODO: 之後改接真正的後端登出 API
-  await mockDelay(150, 250);
-  logoutAccountInMock();
+  await auth.logout();
+  switchMockAccount(null);
 }
 
 /**
- * 取得目前登入狀態
- * @returns {{ account: string } | null}
+ * 取得目前登入狀態（非同步）
+ * @returns {Promise<{ account: string, userId: string } | null>}
  */
 export function getSession() {
-  // TODO: 之後改接真正的 Session / Token 驗證 API
-  return getSessionSync();
+  return auth.getSession();
+}
+
+/**
+ * profile 表裡是否已有此使用者的個人檔案
+ * @param {string} userId
+ * @returns {Promise<boolean>}
+ */
+export function isProfileComplete(userId) {
+  return auth.isProfileComplete(userId);
+}
+
+/**
+ * 訂閱登入狀態變化
+ * @param {() => void} callback
+ * @returns {() => void} 取消訂閱
+ */
+export function onAuthChange(callback) {
+  return auth.onAuthChange(callback);
 }
