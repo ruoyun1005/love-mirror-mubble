@@ -1,43 +1,7 @@
-GRANT SELECT ON quiz TO authenticated;
-GRANT SELECT ON question TO authenticated;
-GRANT SELECT ON option TO authenticated;
-GRANT SELECT ON per_tag TO authenticated;
-GRANT SELECT ON calculate TO authenticated;
-GRANT SELECT ON slot TO authenticated;
-GRANT SELECT ON item TO authenticated;
-GRANT SELECT ON achievement TO authenticated;
-GRANT SELECT ON "user" TO authenticated;
-GRANT UPDATE (username, gender, birthdate, photo, location, bio) ON "user" TO authenticated;
-GRANT SELECT ON quiz_fills TO authenticated;
-GRANT SELECT ON gets TO authenticated;
-GRANT SELECT ON owns TO authenticated;
-GRANT SELECT ON earns TO authenticated;
-GRANT SELECT ON matchrequest TO authenticated;
-GRANT SELECT ON chatroom TO authenticated;
-
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
-GRANT SELECT, INSERT ON message TO authenticated;
-GRANT SELECT ON equips TO authenticated;
-
-
-GRANT EXECUTE ON FUNCTION submit_quiz TO authenticated;
-GRANT EXECUTE ON FUNCTION get_best_match_users TO authenticated;
-GRANT EXECUTE ON FUNCTION get_recommendations TO authenticated;
-GRANT EXECUTE ON FUNCTION get_compatibility TO authenticated;
-
-
-GRANT EXECUTE ON FUNCTION send_match_request TO authenticated;
-GRANT EXECUTE ON FUNCTION respond_match_request TO authenticated;
-
-
-GRANT EXECUTE ON FUNCTION buy_item TO authenticated;
-GRANT EXECUTE ON FUNCTION equip_item TO authenticated;
-
-
 --RLS POLICTY
 --
 ---
---user 的 rls policy
+--profile 的 rls policy
 ALTER TABLE profile ENABLE ROW LEVEL SECURITY;
 --
 --select
@@ -111,7 +75,6 @@ USING ( is_room_member(room_id));
 --
 --
 --storage 的 rls policy
-ALTER TABLE storage ENABLE ROW LEVEL SECURITY;
 --
 --select
 CREATE POLICY "Enable read access profile for all users"
@@ -162,6 +125,18 @@ TO authenticated
 USING ( user_id = (select auth.uid()) );
 --
 --
+--coin_ledger 的 rls policy
+ALTER TABLE coin_ledger ENABLE ROW LEVEL SECURITY;
+--
+--select
+CREATE POLICY "Enable read access for users based on user_id"
+ON "coin_ledger"
+as permissive
+FOR select
+TO authenticated
+USING ( user_id = (select auth.uid()) );
+--
+--
 --equips 的 rls policy
 ALTER TABLE equips ENABLE ROW LEVEL SECURITY;
 --
@@ -171,7 +146,7 @@ ON "equips"
 as permissive
 FOR SELECT
 TO authenticated
-USING ( user_id = (select auth.uid()) );
+USING (true);
 --
 --insert
 CREATE POLICY "Enable insert for users based on user_id"
@@ -287,18 +262,6 @@ to authenticated
 using (true);
 --
 --
---slot 的 rls policy
-ALTER TABLE slot ENABLE ROW LEVEL SECURITY;
---
---select
-create policy "Enable read access for all users"
-on slot
-as PERMISSIVE
-for SELECT
-to authenticated
-using (true);
---
---
 --achievement 的 rls policy
 ALTER TABLE achievement ENABLE ROW LEVEL SECURITY;
 --
@@ -321,3 +284,57 @@ as PERMISSIVE
 for SELECT
 to authenticated
 using (true);
+
+
+
+
+--=======================================================
+-- GRANT
+--------------------------------------------------------
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
+
+-- 公開標籤、題庫與成就清單、目錄（登入者唯讀）
+GRANT SELECT ON quiz TO authenticated;
+GRANT SELECT ON question TO authenticated;
+GRANT SELECT ON option TO authenticated;
+GRANT SELECT ON per_tag TO authenticated;
+GRANT SELECT ON calculate TO authenticated;
+GRANT SELECT ON item TO authenticated;
+GRANT SELECT ON achievement TO authenticated;
+
+
+-- 玩家個人資料（鎖住 user_id、coins、createddate、account，僅開放修改基本資料）
+GRANT SELECT ON profile TO authenticated;
+GRANT UPDATE (username, gender, birthdate, photo, location, bio) ON profile TO authenticated;
+
+-- 測驗紀錄、標籤、背包、穿搭、成就與金幣明細（寫入全走後端函式）
+GRANT SELECT ON quiz_fills TO authenticated;
+GRANT SELECT ON gets TO authenticated;
+GRANT SELECT ON owns TO authenticated;
+GRANT SELECT ON earns TO authenticated;
+GRANT SELECT ON equips TO authenticated;
+GRANT SELECT ON coin_ledger TO authenticated;
+
+-- 互動與聊天室（只有 message 允許前端直接 INSERT）
+GRANT SELECT ON matchrequest TO authenticated;
+GRANT SELECT ON chatroom TO authenticated;
+GRANT SELECT, INSERT ON message TO authenticated;
+
+--
+--
+-- 2. 資料庫函式執行權限 (GRANT EXECUTE)
+-- 
+GRANT EXECUTE ON FUNCTION submit_quiz TO authenticated;
+GRANT EXECUTE ON FUNCTION get_best_match_users TO authenticated;
+GRANT EXECUTE ON FUNCTION get_recommendations TO authenticated;
+GRANT EXECUTE ON FUNCTION get_compatibility TO authenticated;
+GRANT EXECUTE ON FUNCTION send_match_request TO authenticated;
+GRANT EXECUTE ON FUNCTION respond_match_request TO authenticated;
+GRANT EXECUTE ON FUNCTION buy_item TO authenticated;
+GRANT EXECUTE ON FUNCTION equip_item TO authenticated;
+
+
+--==========================================
+-- 4. 刷新 Supabase API 快取
+--
+NOTIFY pgrst, 'reload schema';
