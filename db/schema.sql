@@ -38,17 +38,21 @@ CREATE TABLE per_tag (
   UNIQUE (ptag_id, quiz_id)
 );
 
-CREATE TABLE question (
+ CREATE TABLE question (
   ques_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  quiz_id INT NOT NULL REFERENCES quiz(quiz_id),
+  seq INT NOT NULL,                      -- 題目在測驗中的順序（1、2、3…）
   ques_text TEXT NOT NULL,
-  quiz_id INT REFERENCES quiz(quiz_id)
+  UNIQUE (quiz_id, seq)
 );
 
 CREATE TABLE option (
   option_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  ques_id INT NOT NULL REFERENCES question(ques_id),
+  seq INT NOT NULL,                      -- 選項在題目中的順序（1、2、3、4）
   option_text TEXT NOT NULL,
-  ques_id INT REFERENCES question(ques_id),
-  ptag_id INT REFERENCES per_tag(ptag_id)
+  ptag_id INT NOT NULL REFERENCES per_tag(ptag_id),
+  UNIQUE (ques_id, seq)
 );
 
 CREATE TABLE matchrequest (
