@@ -1,6 +1,6 @@
 --RLS POLICTY
 --
----
+--
 --profile 的 rls policy
 ALTER TABLE profile ENABLE ROW LEVEL SECURITY;
 --
@@ -290,7 +290,7 @@ using (true);
 
 --=======================================================
 -- GRANT
---------------------------------------------------------
+--
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
 
 -- 公開標籤、題庫與成就清單、目錄（登入者唯讀）
