@@ -13,6 +13,7 @@ DROP TABLE IF EXISTS calculate CASCADE;
 
 CREATE TABLE profile (
   user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_name VARCHAR(15) NOT NULL UNIQUE,
   gender TEXT NOT NULL CHECK (gender IN ('unspecified', 'female', 'male', 'non-binary', 'other')),
   birthdate  DATE NOT NULL,
   photo TEXT, 
@@ -58,23 +59,23 @@ CREATE TABLE option (
 CREATE TABLE matchrequest (
   match_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   request_time timestamptz DEFAULT now() NOT NULL,
-  end_time timestamptz  DEFAULT now() NOT NULL,
+  end_time timestamptz  DEFAULT now(),
   receiver_id uuid REFERENCES profile(user_id) NOT NULL,
   sender_id uuid REFERENCES profile(user_id) NOT NULL,
-  status VARCHAR(20) NOT NULL DEFAULT 'Pending',
+  status VARCHAR(20) NOT NULL DEFAULT 'pending',
   icebreaker_message VARCHAR(100)
 );
 
 CREATE TABLE chatroom (
   room_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  created_time timestamp NOT NULL,
+  created_time timestamp NOT NULL DEFAULT now(),
   match_id INT UNIQUE REFERENCES matchrequest(match_id) NOT NULL
 );
 
 CREATE TABLE message (
   message_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   message_text TEXT NOT NULL,
-  send_time timestamp NOT NULL,
+  send_time timestamp NOT NULL DEFAULT now(),
   user_id  uuid REFERENCES profile(user_id) NOT NULL,
   room_id INT REFERENCES chatroom(room_id) NOT NULL
 );
@@ -108,3 +109,21 @@ SELECT ptag_id, target_tag_id, score FROM calculate
 UNION ALL
 SELECT target_tag_id, ptag_id, score FROM calculate
 WHERE ptag_id <> target_tag_id;
+
+CREATE TABLE item(
+    item_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name VARCHAR(100) NOT NULL,
+    slot VARCHAR(20) NOT NULL CHECK (slot IN ('hat', 'flower', 'eyes', 'neck', 'socks', 'shoes', 'hand', 'feetItem')),
+    price INT NOT NULL DEFAULT 0 CHECK (price >= 0),
+    is_starter BOOLEAN NOT NULL DEFAULT FALSE,  --預設沒有配件
+);
+
+CREATE TABLE achievement(
+    achievement_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name VARCHAR(100) NOT NULL,
+    description TEXT,
+    reward_coins INT NOT NULL DEFAULT 0 CHECK (reward_coins >= 0),
+);
+
