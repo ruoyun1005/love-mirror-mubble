@@ -109,3 +109,21 @@ SELECT ptag_id, target_tag_id, score FROM calculate
 UNION ALL
 SELECT target_tag_id, ptag_id, score FROM calculate
 WHERE ptag_id <> target_tag_id;
+
+CREATE TABLE item(
+    item_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name VARCHAR(100) NOT NULL,
+    slot VARCHAR(20) NOT NULL CHECK (slot IN ('hat', 'flower', 'eyes', 'neck', 'socks', 'shoes', 'hand', 'feetItem')),
+    price INT NOT NULL DEFAULT 0 CHECK (price >= 0),
+    is_starter BOOLEAN NOT NULL DEFAULT FALSE,  --預設沒有配件
+);
+
+CREATE TABLE achievement(
+    achievement_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name VARCHAR(100) NOT NULL,
+    description TEXT,
+    reward_coins INT NOT NULL DEFAULT 0 CHECK (reward_coins >= 0),
+);
+
