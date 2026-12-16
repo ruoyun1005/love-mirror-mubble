@@ -6,10 +6,10 @@ const MAX_MESSAGE_LENGTH = 100;
 /**
  * 04 標籤破冰邀請彈窗 (Figma node 93:1563)
  * @param {{
- *   candidate: import('../data/mockRecommendations').Candidate | null,
+ *   candidate: import('../data/api/recommendationsApi').Candidate | null,
  *   open: boolean,
  *   onClose: () => void,
- *   onConfirm: (candidate: import('../data/mockRecommendations').Candidate, payload: { tagId: string, tagLabel: string, message: string }) => void,
+ *   onConfirm: (candidate: import('../data/api/recommendationsApi').Candidate, payload: { tagId: string, tagLabel: string, message: string }) => void,
  *   sending?: boolean,
  * }} props
  */

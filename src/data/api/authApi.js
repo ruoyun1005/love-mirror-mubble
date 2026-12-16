@@ -1,48 +1,52 @@
+// 之後改用 supabase.auth.signUp / signInWithPassword / signOut / getSession
 import {
   getSessionSync,
+  isValidEmail,
   loginAccountInMock,
   logoutAccountInMock,
   mockDelay,
+  normalizeEmail,
   registerAccountInMock,
 } from '../mock/mockBackend';
 
+const MIN_PASSWORD_LENGTH = 6;
+
 /**
- * 註冊新帳號（建立全新空帳號並設定登入狀態）
- * 密碼僅存在 localStorage 假後端供展示，之後改接真正的登入 API
- * @param {{ account: string, password: string }} credentials
- * @returns {Promise<{ account: string, isNew: true }>}
+ * 註冊新帳號（建立全新空帳號並產生 UUID，設定登入狀態）
+ * 密碼僅存在 localStorage 假後端供展示，之後改用 supabase.auth.signUp
+ * @param {{ email: string, password: string }} credentials
+ * @returns {Promise<{ userId: string, email: string, isNew: true }>}
  */
-export async function register({ account, password }) {
-  // TODO: 之後改接真正的後端註冊 API（由資料庫負責人提供）
+export async function register({ email, password }) {
+  // TODO: 之後改用 supabase.auth.signUp({ email, password })
   await mockDelay(300, 500);
-  const trimmed = (account || '').trim();
-  if (!trimmed) {
-    throw new Error('請輸入你的帳號');
+  const normalized = normalizeEmail(email);
+  if (!isValidEmail(normalized)) {
+    throw new Error('請輸入正確的 Email');
   }
-  if (!password || password.length < 4) {
-    throw new Error('密碼至少需要 4 個字元');
+  if (!password || password.length < MIN_PASSWORD_LENGTH) {
+    throw new Error(`密碼至少需要 ${MIN_PASSWORD_LENGTH} 個字元`);
   }
-  return registerAccountInMock({ account: trimmed, password });
+  return registerAccountInMock({ email: normalized, password });
 }
 
 /**
- * 登入既有帳號（載入該帳號的資料並設定登入狀態）
- * 內建示範帳號：demo / 1234
- * 密碼僅存在 localStorage 假後端供展示，之後改接真正的登入 API
- * @param {{ account: string, password: string }} credentials
- * @returns {Promise<{ account: string, isNew: false, profileComplete: boolean }>}
+ * 登入既有帳號（內建示範帳號：demo@test.com / demo1234）
+ * 模仿 Supabase Auth：帳號不存在或密碼錯誤一律回傳「Email 或密碼不正確」
+ * @param {{ email: string, password: string }} credentials
+ * @returns {Promise<{ userId: string, email: string, isNew: false, profileComplete: boolean }>}
  */
-export async function login({ account, password }) {
-  // TODO: 之後改接真正的後端登入 API（由資料庫負責人提供）
+export async function login({ email, password }) {
+  // TODO: 之後改用 supabase.auth.signInWithPassword({ email, password })
   await mockDelay(300, 500);
-  const trimmed = (account || '').trim();
-  if (!trimmed) {
-    throw new Error('請輸入你的帳號');
+  const normalized = normalizeEmail(email);
+  if (!isValidEmail(normalized)) {
+    throw new Error('請輸入正確的 Email');
   }
-  if (!password || password.length < 4) {
-    throw new Error('密碼至少需要 4 個字元');
+  if (!password || password.length < MIN_PASSWORD_LENGTH) {
+    throw new Error(`密碼至少需要 ${MIN_PASSWORD_LENGTH} 個字元`);
   }
-  return loginAccountInMock({ account: trimmed, password });
+  return loginAccountInMock({ email: normalized, password });
 }
 
 /**
@@ -50,16 +54,16 @@ export async function login({ account, password }) {
  * @returns {Promise<void>}
  */
 export async function logout() {
-  // TODO: 之後改接真正的後端登出 API
+  // TODO: 之後改用 supabase.auth.signOut()
   await mockDelay(150, 250);
   logoutAccountInMock();
 }
 
 /**
  * 取得目前登入狀態
- * @returns {{ account: string } | null}
+ * @returns {{ userId: string, email: string } | null}
  */
 export function getSession() {
-  // TODO: 之後改接真正的 Session / Token 驗證 API
+  // TODO: 之後改用 supabase.auth.getSession()
   return getSessionSync();
 }

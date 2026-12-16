@@ -50,7 +50,7 @@ function formatLedgerTime(iso) {
  */
 export function ProfilePage() {
   const navigate = useNavigate();
-  const { logout } = useAuth();
+  const { email, logout } = useAuth();
   const [loggingOut, setLoggingOut] = useState(false);
   const [ledgerOpen, setLedgerOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -202,6 +202,9 @@ export function ProfilePage() {
                 .filter(Boolean)
                 .join(' · ') || '—'}
             </p>
+            {email && (
+              <p className="text-caption text-hint mt-0.5 truncate">{email}</p>
+            )}
             <p className="text-sub text-muted mt-2 leading-snug">
               {user?.bio || '這裡還沒有被記錄ㄛ'}
             </p>
