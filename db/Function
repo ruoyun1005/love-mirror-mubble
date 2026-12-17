@@ -1,0 +1,14 @@
+CREATE OR REPLACE FUNCTION public.is_room_member(p_room_id INT)
+RETURNS BOOLEAN
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.chatroom c
+    JOIN public.matchrequest m ON c.match_id = m.match_id
+    WHERE c.room_id = p_room_id
+      AND (m.receiver_id = auth.uid() OR m.sender_id = auth.uid())
+  );
+$$;
