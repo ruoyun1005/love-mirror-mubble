@@ -1,6 +1,6 @@
 import { supabase } from './supabaseClient';
 import { fail, requireUserId } from './helpers';
-import type { per_tag, quiz_detail, quiz_summary } from './types';
+import type { per_tag, quiz_detail, quiz_result, quiz_reward, quiz_summary } from './types';
 
 /**
  * 測驗列表：每份測驗的題數，以及自己做過沒有、得到哪個人格
@@ -13,7 +13,7 @@ export async function listQuizzes(): Promise<quiz_summary[]> {
   const { data, error } = await supabase
     .from('quiz')
     .select(
-      'quiz_id, code, name, category, description, question(count), quiz_fills(user_id, per_tag!quiz_fills_ptag_id_fkey(code))',
+      'quiz_id, code, name, category, description, question(count), quiz_fills(user_id, fill_time, per_tag!quiz_fills_ptag_id_fkey(code))',
     )
     .eq('quiz_fills.user_id', userId) // 只篩掉別人的作答紀錄，不會篩掉測驗本身
     .order('quiz_id');
@@ -30,6 +30,7 @@ export async function listQuizzes(): Promise<quiz_summary[]> {
       question_count: q.question?.[0]?.count ?? 0,
       is_completed: Boolean(mine),
       my_tag_code: mine?.per_tag?.code ?? null,
+      completed_at: mine?.fill_time ?? null,
     };
   });
 }
@@ -69,22 +70,31 @@ export async function getQuiz(quizCode: string): Promise<quiz_detail> {
 
 /**
  * 交卷：前端算出結果人格後送進來
- * 資料庫函數在同一個交易裡：更新 quiz_fills（重做時覆蓋）、新增 gets（沒解鎖過才加）、發金幣
- * rpc：submit_quiz(p_quiz_code text, p_ptag_code text) RETURNS void
+ * 資料庫函數在同一個交易裡：更新 quiz_fills（重做時覆蓋、更新 fill_time）、新增 gets（沒解鎖過才加）、
+ * 第一次完成這份測驗才發金幣（coin_ledger 的 source_key 'quiz:<測驗代碼>' 防止重複領）、檢查成就
+ * rpc：submit_quiz(p_quiz_code text, p_ptag_code text) RETURNS jsonb
+ *   { "coins_earned": [{ "amount": 80, "reason": "...", "type": "quiz" }, ...],
+ *     "reward_already_claimed": false }
  */
-export async function submitQuiz(quizCode: string, ptagCode: string): Promise<void> {
-  const { error } = await supabase.rpc('submit_quiz', { p_quiz_code: quizCode, p_ptag_code: ptagCode });
+export async function submitQuiz(quizCode: string, ptagCode: string): Promise<quiz_reward> {
+  const { data, error } = await supabase.rpc('submit_quiz', { p_quiz_code: quizCode, p_ptag_code: ptagCode });
   if (error) fail(error);
+  const r: any = data ?? {};
+  return {
+    coins_earned: r.coins_earned ?? [],
+    reward_already_claimed: Boolean(r.reward_already_claimed),
+  };
 }
 
 /**
- * 自己在某份測驗目前的結果；沒做過回傳 null
+ * 自己在某份測驗目前的結果與完成時間；沒做過回傳 null
+ * （結果頁的「最契合的使用者」另外呼叫 match.ts 的 getBestMatchUsers）
  */
-export async function getResult(quizCode: string): Promise<per_tag | null> {
+export async function getResult(quizCode: string): Promise<quiz_result | null> {
   const userId = await requireUserId();
   const { data, error } = await supabase
     .from('quiz_fills')
-    .select('quiz!inner(code), per_tag!quiz_fills_ptag_id_fkey(ptag_id, code, ptag_name, description)')
+    .select('fill_time, quiz!inner(code), per_tag!quiz_fills_ptag_id_fkey(ptag_id, code, ptag_name, description)')
     .eq('user_id', userId)
     .eq('quiz.code', quizCode)
     .maybeSingle();
@@ -98,6 +108,7 @@ export async function getResult(quizCode: string): Promise<per_tag | null> {
     per_tagname: r.per_tag.ptag_name,
     description: r.per_tag.description,
     quiz_code: r.quiz.code,
+    completed_at: r.fill_time ?? null,
   };
 }
 

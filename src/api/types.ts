@@ -17,6 +17,9 @@
  *   question         作答頁：一道題目（含 option[]）
  *   option           作答頁：一個選項
  *   per_tag          測驗結果、人格圖鑑：人格標籤
+ *   quiz_result      測驗結果頁：目前的人格＋完成時間
+ *   quiz_reward      交卷後拿到的金幣
+ *   coin_gain        一筆這次拿到的金幣
  *
  * 推薦
  *   recommendation   首頁探索、測驗結果：推薦的使用者卡片
@@ -26,10 +29,11 @@
  *   invite           邀請匣：收到或送出的邀請
  *   invite_status    邀請狀態：'pending' | 'accepted' | 'rejected'
  *   friend           已配對的人
+ *   match_response   接受或拒絕邀請的回傳
+ *   match_detail     配對成功頁的完整資料
  *
  * 聊天
  *   chat_preview     聊天列表：每個聊天室的摘要
- *   chat_room        聊天室：基本資料
  *   message          聊天室：一則訊息
  *
  * 更衣室（第二階段）
@@ -72,6 +76,7 @@ export type quiz_summary = {
   question_count: number
   is_completed: boolean
   my_tag_code: string | null  // 沒做過就是 null
+  completed_at: string | null // 最近一次完成的時間（quiz_fills.fill_time）
 }
 
 export type option = {
@@ -103,11 +108,30 @@ export type per_tag = {
   quiz_code: string
 }
 
+// 測驗結果頁：這份測驗目前的人格＋完成時間
+export type quiz_result = per_tag & {
+  completed_at: string | null
+}
+
+// 一筆這次拿到的金幣（交卷、配對成功時跳出的「+80 泡泡幣」）
+export type coin_gain = {
+  amount: number
+  reason: string
+  type: 'quiz' | 'match' | 'achievement' | 'starter' | 'purchase'
+}
+
+// 交卷的回傳
+export type quiz_reward = {
+  coins_earned: coin_gain[]
+  reward_already_claimed: boolean  // 重做測驗時不會再發測驗金幣
+}
+
 // ===== 推薦 =====
 
 export type tag_label = {
   code: string
   per_tagname: string
+  quiz_code: string           // 這個標籤屬於哪份測驗
 }
 
 export type recommendation_section = 'best' | 'interested'
@@ -121,6 +145,7 @@ export type recommendation = {
   age: number | null          // 函數從 birthdate 算，不直接給生日
   score: number
   shared_quiz_count: number
+  primary_tag_code: string | null  // 對方的代表角色，卡片上畫哪個人格
   tags: tag_label[]           // 這個人的人格標籤
 }
 
@@ -135,36 +160,60 @@ export type invite = {
   partner_name: string
   partner_photo: string | null
   partner_tag_code: string | null  // 對方的代表角色
+  invite_tag_code: string | null   // 這則邀請是用哪個人格發起的（matchrequest.ptag_id）
   score: number                    // 我和對方的契合分數
   status: invite_status
   icebreaker_message: string | null
   request_time: string
+  room_id: number | null           // 已接受時的聊天室
+}
+
+// 接受或拒絕邀請的回傳
+export type match_response = {
+  room_id: number | null           // 拒絕時為 null
+  coins_earned: coin_gain[]
+}
+
+// 配對成功頁：一筆配對的完整資料
+export type match_detail = {
+  match_id: number
+  room_id: number | null
+  status: invite_status
+  is_sender_me: boolean
+  partner_id: string
+  partner_name: string
+  partner_photo: string | null
+  partner_tag_code: string | null
+  my_tag_code: string | null       // 自己的代表角色
+  score: number
+  coins_earned: coin_gain[]        // 這次配對拿到的金幣（從 coin_ledger 查）
 }
 
 export type friend = {
   match_id: number
+  room_id: number
   user_id: string
   username: string
   photo: string | null
+  location: string
+  partner_tag_code: string | null
+  matched_at: string
 }
 
 // ===== 聊天 =====
 
 export type chat_preview = {
   room_id: number
+  match_id: number
   partner_id: string
   partner_name: string
   partner_photo: string | null
+  partner_location: string
   partner_tag_code: string | null
   score: number
+  matched_at: string                // 配對成功（聊天室建立）的時間
   last_message: string | null       // 剛開的聊天室可能還沒有訊息
   last_message_time: string | null
-}
-
-export type chat_room = {
-  room_id: number
-  match_id: number
-  created_time: string
 }
 
 export type message = {
