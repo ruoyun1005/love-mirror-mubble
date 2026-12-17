@@ -305,7 +305,7 @@ GRANT SELECT ON achievement TO authenticated;
 
 -- 玩家個人資料（鎖住 user_id、coins、createddate、account，僅開放修改基本資料）
 GRANT SELECT ON profile TO authenticated;
-GRANT UPDATE (username, gender, birthdate, photo, location, bio) ON profile TO authenticated;
+GRANT UPDATE (user_name, gender, birthdate, photo, location, bio) ON profile TO authenticated;
 
 -- 測驗紀錄、標籤、背包、穿搭、成就與金幣明細（寫入全走後端函式）
 GRANT SELECT ON quiz_fills TO authenticated;
@@ -315,7 +315,7 @@ GRANT SELECT ON earns TO authenticated;
 GRANT SELECT ON equips TO authenticated;
 GRANT SELECT ON coin_ledger TO authenticated;
 
--- 互動與聊天室（只有 message 允許前端直接 INSERT）
+-- 配對與聊天室（只有 message 允許前端直接 INSERT）
 GRANT SELECT ON matchrequest TO authenticated;
 GRANT SELECT ON chatroom TO authenticated;
 GRANT SELECT, INSERT ON message TO authenticated;

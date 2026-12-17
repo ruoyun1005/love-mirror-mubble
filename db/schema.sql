@@ -147,7 +147,7 @@ CREATE TABLE earns (
     achievement_id INT NOT NULL,
     earned_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, achievement_id),
-    FOREIGN KEY (user_id) REFERENCES profile(user_id) ON DELETE CASCADE, --問一下DELETE CASCADE 是什麼，還有drop那個
+    FOREIGN KEY (user_id) REFERENCES profile(user_id) ON DELETE CASCADE, 
     FOREIGN KEY (achievement_id) REFERENCES achievement(achievement_id)
 );
 
