@@ -7,6 +7,12 @@ import {
   logout as logoutApi,
   register as registerApi,
 } from '../data/api/authApi';
+import { CURRENT_USER_ID, getState, subscribe } from '../data/mock/mockBackend';
+
+function readCurrentProfileName() {
+  const me = getState().users.find((u) => u.id === CURRENT_USER_ID);
+  return me?.name?.trim() || '';
+}
 
 /**
  * 訂閱目前登入狀態並提供登入、註冊、登出操作
@@ -15,6 +21,7 @@ import {
 export function useAuth() {
   const [session, setSession] = useState(null);
   const [profileComplete, setProfileComplete] = useState(false);
+  const [profileName, setProfileName] = useState(() => readCurrentProfileName());
   const [loading, setLoading] = useState(true);
 
   // 重新讀取登入狀態，以及 profile 是否已建立
@@ -23,9 +30,11 @@ export function useAuth() {
       const s = await getSession();
       setSession(s);
       setProfileComplete(s ? await isProfileComplete(s.userId) : false);
+      setProfileName(s ? readCurrentProfileName() : '');
     } catch {
       setSession(null);
       setProfileComplete(false);
+      setProfileName('');
     } finally {
       setLoading(false);
     }
@@ -33,7 +42,14 @@ export function useAuth() {
 
   useEffect(() => {
     refresh(); // 第一次載入
-    return onAuthChange(refresh); // 之後登入、登出都會自動 refresh
+    const unsubAuth = onAuthChange(refresh); // 之後登入、登出都會自動 refresh
+    const unsubMock = subscribe(() => {
+      setProfileName(readCurrentProfileName());
+    });
+    return () => {
+      unsubAuth();
+      unsubMock();
+    };
   }, [refresh]);
 
   // 登入、註冊、登出成功後，Supabase 會觸發 onAuthChange → refresh
@@ -43,13 +59,17 @@ export function useAuth() {
     await logoutApi();
     setSession(null);
     setProfileComplete(false);
+    setProfileName('');
   }, []);
 
   return {
     session,
     account: session?.account || null,
+    email: session?.account || null,
+    userId: session?.userId || null,
     isAuthenticated: Boolean(session),
     profileComplete,
+    profileName,
     loading,
     login,
     register,

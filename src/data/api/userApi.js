@@ -107,7 +107,7 @@ export async function updateMe(patch) {
   const current = getState().users.find((u) => u.id === CURRENT_USER_ID) || {};
   const merged = { ...current, ...sanitized };
   await saveMyProfile({
-    username: merged.name,
+    user_name: merged.name,
     gender: merged.gender,
     birthdate: merged.birthDate,
     location: merged.city,

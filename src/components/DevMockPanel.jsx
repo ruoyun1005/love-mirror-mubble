@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { logout as logoutAuth } from '../data/api/authApi';
 import {
   CURRENT_USER_ID,
   devAddCoins,
@@ -9,7 +10,6 @@ import {
   devToggleNoQuiz,
   getCurrentAccount,
   getState,
-  logoutAccountInMock,
   resetMock,
   subscribe,
 } from '../data/mock/mockBackend';
@@ -269,10 +269,14 @@ export function DevMockPanel() {
               <button
                 type="button"
                 disabled={!currentAccount}
-                onClick={() => {
-                  logoutAccountInMock();
-                  flash('已登出');
-                  navigate('/login', { replace: true });
+                onClick={async () => {
+                  try {
+                    await logoutAuth();
+                    flash('已登出');
+                    navigate('/login', { replace: true });
+                  } catch (err) {
+                    flash(err?.message || '登出失敗');
+                  }
                 }}
                 className="py-2 px-2 rounded-xl bg-white/12 hover:bg-white/25 text-white font-bold text-center cursor-pointer transition-colors disabled:opacity-40"
               >

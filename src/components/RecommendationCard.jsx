@@ -13,9 +13,9 @@ import {
 /**
  * 03 探索推薦卡片 (Figma node 93:1435)
  * @param {{
- *   candidate: import('../data/mockRecommendations').Candidate,
- *   onSkip?: (candidate: import('../data/mockRecommendations').Candidate) => void,
- *   onInvite?: (candidate: import('../data/mockRecommendations').Candidate) => void,
+ *   candidate: import('../data/api/recommendationsApi').Candidate,
+ *   onSkip?: (candidate: import('../data/api/recommendationsApi').Candidate) => void,
+ *   onInvite?: (candidate: import('../data/api/recommendationsApi').Candidate) => void,
  *   skipping?: boolean,
  * }} props
  */

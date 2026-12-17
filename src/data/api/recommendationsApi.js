@@ -1,3 +1,25 @@
+/**
+ * @typedef {object} CandidateTag
+ * @property {string} id
+ * @property {string} label
+ * @property {string} variant
+ * @property {string} [opener]
+ *
+ * @typedef {object} Candidate
+ * @property {string} id
+ * @property {string} name
+ * @property {number | null} age
+ * @property {string} city
+ * @property {string} bio
+ * @property {string} personaId
+ * @property {Array<{ slot: string, itemId: string }>} outfit
+ * @property {number} matchScore
+ * @property {string} categoryLabel
+ * @property {string} stageTone
+ * @property {string[]} categories
+ * @property {CandidateTag[]} tags
+ */
+
 import {
   CURRENT_USER_ID,
   getMockQueryMode,

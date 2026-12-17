@@ -1,5 +1,9 @@
 import * as auth from '../../api/auth';
-import { DEMO_ACCOUNT, switchMockAccount } from '../mock/mockBackend';
+import {
+  DEMO_ACCOUNT,
+  getCurrentSession,
+  switchMockAccount,
+} from '../mock/mockBackend';
 
 /**
  * 登入相關 API：轉接到 src/api/auth.ts（Supabase Auth）
@@ -7,12 +11,16 @@ import { DEMO_ACCOUNT, switchMockAccount } from '../mock/mockBackend';
  */
 
 // 示範帳號：需先在 Supabase → Authentication → Users 建立，profile 表也要有一列
-export const DEMO_EMAIL = 'demo@lovemirror.app';
+export const DEMO_EMAIL = DEMO_ACCOUNT;
 
-// 其他頁面目前仍使用假資料（mockBackend）；登入後讓假後端切到同一個帳號，避免畫面變空
-// 示範帳號對應假後端內建的 demo 資料
-function syncMockAccount(account) {
-  switchMockAccount(account === DEMO_EMAIL ? DEMO_ACCOUNT : account);
+// 其他頁面目前仍使用假資料（mockBackend）；登入後讓假後端切到同一個使用者（以 Supabase userId 隔離）
+function syncMockAccount(session) {
+  if (!session || !session.userId) {
+    switchMockAccount(null);
+    return;
+  }
+  const email = session.account || session.email || '';
+  switchMockAccount({ userId: session.userId, email });
 }
 
 /**
@@ -22,7 +30,8 @@ function syncMockAccount(account) {
  */
 export async function register({ account, password }) {
   const res = await auth.register((account || '').trim(), password);
-  syncMockAccount(res.account);
+  const session = await auth.getSession();
+  syncMockAccount(session);
   return res;
 }
 
@@ -33,7 +42,8 @@ export async function register({ account, password }) {
  */
 export async function login({ account, password }) {
   const res = await auth.login((account || '').trim(), password);
-  syncMockAccount(res.account);
+  const session = await auth.getSession();
+  syncMockAccount(session);
   return res;
 }
 
@@ -47,11 +57,20 @@ export async function logout() {
 }
 
 /**
- * 取得目前登入狀態（非同步）
+ * 取得目前登入狀態（非同步，並確保 mockBackend 同步到同一個使用者）
  * @returns {Promise<{ account: string, userId: string } | null>}
  */
-export function getSession() {
-  return auth.getSession();
+export async function getSession() {
+  const session = await auth.getSession();
+  const mockSession = getCurrentSession();
+  if (session) {
+    if (!mockSession || mockSession.userId !== session.userId) {
+      syncMockAccount(session);
+    }
+  } else if (mockSession) {
+    switchMockAccount(null);
+  }
+  return session;
 }
 
 /**

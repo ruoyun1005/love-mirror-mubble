@@ -86,30 +86,35 @@
 
 ### 0. `authApi`（`src/data/api/authApi.js`）
 
-> **備註**：目前密碼與帳號清單僅暫存於前端 `localStorage` 假後端供展示用，**之後由資料庫負責人提供真正的登入 API**（含密碼雜湊、JWT / Session 簽發與驗證）。
+> **備註**：目前採用 Email + 密碼登入、UUID 作為 `userId`，行為完全對齊 Supabase Auth（**登入失敗時錯誤訊息不區分帳號不存在或密碼錯誤**）。目前僅由假後端暫存於 `localStorage` 供展示，**之後直接改用 `supabase.auth.signUp` / `signInWithPassword` / `signOut` / `getSession`**。
 
-#### `register({ account, password })`
-- **用途**：註冊全新帳號（建立空白個人資料、0 金幣與 2 件起始配件 `daisy`、`striped-scarf`），並立即設定登入狀態。
-- **參數**：`{ account: string (1–20 字), password: string (至少 4 字元) }`
-- **錯誤情況**：帳號已存在 → `throw new Error('這個帳號已經被註冊了')`
+#### `register({ email, password })`
+- **用途**：以 Email 註冊全新帳號（產生 UUID，建立空白個人資料、0 金幣與 2 件起始配件 `daisy`、`striped-scarf`），並立即設定登入狀態（不需收驗證信）。
+- **參數**：`{ email: string (自動去空白並轉小寫), password: string (至少 6 個字元) }`
+- **錯誤情況**：
+  - Email 格式不正確 → `throw new Error('請輸入正確的 Email')`
+  - 密碼少於 6 字元 → `throw new Error('密碼至少需要 6 個字元')`
+  - Email 已被註冊 → `throw new Error('這個 Email 已經註冊過了，請直接登入')`
 - **回傳範例 JSON**：
 ```json
 {
-  "account": "test1",
+  "userId": "550e8400-e29b-41d4-a716-446655440000",
+  "email": "test1@test.com",
   "isNew": true
 }
 ```
 
-#### `login({ account, password })`
-- **用途**：以帳密登入既有帳號並載入該帳號資料（假後端內建示範帳號 `demo` / `1234`）。
-- **參數**：`{ account: string, password: string }`
+#### `login({ email, password })`
+- **用途**：以 Email 與密碼登入既有帳號並載入該帳號資料（假後端內建示範帳號 `demo@test.com` / `demo1234`）。
+- **參數**：`{ email: string (自動去空白並轉小寫), password: string (至少 6 個字元) }`
 - **錯誤情況**：
-  - 帳號不存在 → `throw new Error('找不到這個帳號，要不要先註冊？')`
-  - 密碼錯誤 → `throw new Error('密碼不正確')`
+  - **錯誤訊息不區分帳號不存在或密碼錯誤**，一律回傳 → `throw new Error('Email 或密碼不正確')`
+  - 其他錯誤（網路異常等）→ `throw new Error('登入失敗，請稍後再試')`
 - **回傳範例 JSON**：
 ```json
 {
-  "account": "demo",
+  "userId": "00000000-0000-4000-8000-000000000001",
+  "email": "demo@test.com",
   "isNew": false,
   "profileComplete": true
 }
@@ -126,7 +131,8 @@
 - **回傳範例 JSON**：
 ```json
 {
-  "account": "demo"
+  "userId": "00000000-0000-4000-8000-000000000001",
+  "email": "demo@test.com"
 }
 ```
 （未登入時回傳 `null`）

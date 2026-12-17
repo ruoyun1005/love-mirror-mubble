@@ -1,29 +1,88 @@
 /**
  * 共用假後端（唯一資料來源，支援多帳號隔離）
- * - 每個帳號的狀態存於記憶體與 localStorage (key: mmbubble-mock-v1:<account>)
- * - 帳號清單存於 localStorage (key: mmbubble-accounts)，內建示範帳號 demo / 1234
- * - 登入狀態存於 localStorage (key: mmbubble-session)
+ * - 真實登入／註冊由 Supabase Auth（src/api/auth.ts）處理，登入後透過 switchMockAccount({ userId, email }) 同步
+ * - 每個使用者的假資料存於記憶體與 localStorage (key: mmbubble-mock-v2:<userId>)
+ * - 內建示範帳號：demo@lovemirror.app / demo1234（登入後載入完整示範假資料）
  * - 提供 subscribe(listener) 讓所有頁面在資料或帳號變動時自動同步
  * - 絕不 import Supabase；未來換真 API 時只需替換 src/data/api/*.js
  */
 
-export const STORAGE_KEY_PREFIX = 'mmbubble-mock-v1';
+export const STORAGE_KEY_PREFIX = 'mmbubble-mock-v2';
+export const LEGACY_STORAGE_PREFIX = 'mmbubble-mock-v1';
 export const ACCOUNTS_STORAGE_KEY = 'mmbubble-accounts';
 export const SESSION_STORAGE_KEY = 'mmbubble-session';
-export const DEMO_ACCOUNT = 'demo';
-export const DEMO_PASSWORD = '1234';
+export const DEMO_ACCOUNT = 'demo@lovemirror.app';
+export const DEMO_PASSWORD = 'demo1234';
+export const DEMO_USER_ID = '00000000-0000-4000-8000-000000000001';
 export const CURRENT_USER_ID = 'me';
 export const STARTER_ITEMS = ['daisy', 'striped-scarf'];
 
-function getAccountStorageKey(account) {
-  return `${STORAGE_KEY_PREFIX}:${account}`;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function normalizeEmail(email) {
+  return String(email || '').trim().toLowerCase();
 }
 
-// 一次性清理：移除改版前沒有「:帳號」後綴的舊 key（不動各帳號資料、帳號清單與登入狀態）
+export function isValidEmail(email) {
+  return EMAIL_REGEX.test(normalizeEmail(email));
+}
+
+function getAccountStorageKey(userId) {
+  return `${STORAGE_KEY_PREFIX}:${userId}`;
+}
+
+// 一次性清理：改版為 Email + UUID 登入後，清除所有舊版 mmbubble-mock-v1* 與非 email 帳號資料並登出
 if (typeof window !== 'undefined') {
   try {
-    if (window.localStorage.getItem(STORAGE_KEY_PREFIX) !== null) {
-      window.localStorage.removeItem(STORAGE_KEY_PREFIX);
+    let hadLegacyData = false;
+    const keysToRemove = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (k && (k === LEGACY_STORAGE_PREFIX || k.startsWith(`${LEGACY_STORAGE_PREFIX}:`))) {
+        keysToRemove.push(k);
+      }
+    }
+    if (keysToRemove.length > 0) {
+      hadLegacyData = true;
+      keysToRemove.forEach((k) => window.localStorage.removeItem(k));
+    }
+
+    const rawAccounts = window.localStorage.getItem(ACCOUNTS_STORAGE_KEY);
+    if (rawAccounts) {
+      try {
+        const parsedAccounts = JSON.parse(rawAccounts);
+        const hasInvalid =
+          !Array.isArray(parsedAccounts) ||
+          parsedAccounts.some(
+            (a) => !a || typeof a.userId !== 'string' || !isValidEmail(a.email),
+          );
+        if (hasInvalid) {
+          hadLegacyData = true;
+          window.localStorage.removeItem(ACCOUNTS_STORAGE_KEY);
+        }
+      } catch {
+        hadLegacyData = true;
+        window.localStorage.removeItem(ACCOUNTS_STORAGE_KEY);
+      }
+    }
+
+    const rawSession = window.localStorage.getItem(SESSION_STORAGE_KEY);
+    if (rawSession) {
+      try {
+        const parsedSession = JSON.parse(rawSession);
+        if (
+          hadLegacyData ||
+          !parsedSession ||
+          typeof parsedSession.userId !== 'string' ||
+          !isValidEmail(parsedSession.email)
+        ) {
+          window.localStorage.removeItem(SESSION_STORAGE_KEY);
+        }
+      } catch {
+        window.localStorage.removeItem(SESSION_STORAGE_KEY);
+      }
+    } else if (hadLegacyData) {
+      window.localStorage.removeItem(SESSION_STORAGE_KEY);
     }
   } catch {
     // ignore storage errors
@@ -1012,7 +1071,7 @@ function buildInitialState() {
   };
 }
 
-function buildEmptyAccountState(account) {
+function buildEmptyAccountState(email) {
   const base = buildInitialState();
   return {
     ...base,
@@ -1020,7 +1079,7 @@ function buildEmptyAccountState(account) {
       u.id === CURRENT_USER_ID
         ? {
             id: CURRENT_USER_ID,
-            account,
+            email,
             name: '',
             gender: 'unspecified',
             birthDate: '',
@@ -1051,64 +1110,40 @@ function buildEmptyAccountState(account) {
   };
 }
 
-function buildStateForAccount(account) {
-  if (account === DEMO_ACCOUNT) {
+function isDemoAccount(userId, email) {
+  return userId === DEMO_USER_ID || normalizeEmail(email) === DEMO_ACCOUNT;
+}
+
+function buildStateForAccount(userId, email) {
+  if (isDemoAccount(userId, email)) {
     const demoState = buildInitialState();
     return {
       ...demoState,
       users: demoState.users.map((u) =>
-        u.id === CURRENT_USER_ID ? { ...u, account: DEMO_ACCOUNT } : u,
+        u.id === CURRENT_USER_ID ? { ...u, email: DEMO_ACCOUNT } : u,
       ),
     };
   }
-  return buildEmptyAccountState(account);
+  return buildEmptyAccountState(email || '');
 }
 
 // ==========================================
-// 帳號與登入狀態（僅供前端展示，之後改接真正的登入 API）
+// 假後端 Session 同步（真實登入由 Supabase Auth 處理）
 // ==========================================
 
-function loadAccounts() {
-  const defaultList = [{ account: DEMO_ACCOUNT, password: DEMO_PASSWORD }];
-  if (typeof window === 'undefined') return defaultList;
-  try {
-    const raw = window.localStorage.getItem(ACCOUNTS_STORAGE_KEY);
-    if (!raw) {
-      window.localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(defaultList));
-      return defaultList;
-    }
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      const hasDemo = parsed.some((a) => a.account === DEMO_ACCOUNT);
-      const list = hasDemo ? parsed : [...defaultList, ...parsed];
-      if (!hasDemo) {
-        window.localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(list));
-      }
-      return list;
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return defaultList;
-}
-
-function saveAccounts(list) {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    // ignore storage errors
-  }
-}
-
-export function getSessionSync() {
+function readStoredSession() {
   if (typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed.account === 'string' && parsed.account.trim()) {
-      return { account: parsed.account };
+    if (
+      parsed &&
+      typeof parsed.userId === 'string' &&
+      parsed.userId.trim() &&
+      isValidEmail(parsed.email)
+    ) {
+      return { userId: parsed.userId, email: normalizeEmail(parsed.email) };
     }
   } catch {
     // ignore storage errors
@@ -1116,11 +1151,14 @@ export function getSessionSync() {
   return null;
 }
 
-function saveSession(account) {
+function saveSession(session) {
   if (typeof window === 'undefined') return;
   try {
-    if (account) {
-      window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ account }));
+    if (session && session.userId && session.email) {
+      window.localStorage.setItem(
+        SESSION_STORAGE_KEY,
+        JSON.stringify({ userId: session.userId, email: normalizeEmail(session.email) }),
+      );
     } else {
       window.localStorage.removeItem(SESSION_STORAGE_KEY);
     }
@@ -1129,21 +1167,21 @@ function saveSession(account) {
   }
 }
 
-function loadStateForAccount(account) {
-  if (!account) return buildEmptyAccountState('');
-  if (typeof window === 'undefined') return buildStateForAccount(account);
-  const key = getAccountStorageKey(account);
+function loadStateForAccount(session) {
+  if (!session?.userId) return buildEmptyAccountState('');
+  if (typeof window === 'undefined') return buildStateForAccount(session.userId, session.email);
+  const key = getAccountStorageKey(session.userId);
   try {
     const raw = window.localStorage.getItem(key);
     if (!raw) {
-      const initial = buildStateForAccount(account);
+      const initial = buildStateForAccount(session.userId, session.email);
       window.localStorage.setItem(key, JSON.stringify(initial));
       return initial;
     }
     const parsed = JSON.parse(raw);
     if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.quizzes)) {
       if (!Array.isArray(parsed.coinLedger)) {
-        const fallback = buildStateForAccount(account);
+        const fallback = buildStateForAccount(session.userId, session.email);
         parsed.coinLedger = fallback.coinLedger;
       }
       return parsed;
@@ -1151,17 +1189,20 @@ function loadStateForAccount(account) {
   } catch {
     // fallback to initial
   }
-  return buildStateForAccount(account);
+  return buildStateForAccount(session.userId, session.email);
 }
 
-let currentAccount = getSessionSync()?.account || null;
-let state = loadStateForAccount(currentAccount);
+let currentSession = readStoredSession();
+let state = loadStateForAccount(currentSession);
 const listeners = new Set();
 
 function persist() {
-  if (typeof window === 'undefined' || !currentAccount) return;
+  if (typeof window === 'undefined' || !currentSession?.userId) return;
   try {
-    window.localStorage.setItem(getAccountStorageKey(currentAccount), JSON.stringify(state));
+    window.localStorage.setItem(
+      getAccountStorageKey(currentSession.userId),
+      JSON.stringify(state),
+    );
   } catch {
     // ignore quota errors
   }
@@ -1177,8 +1218,12 @@ function notify() {
   });
 }
 
+export function getCurrentSession() {
+  return currentSession;
+}
+
 export function getCurrentAccount() {
-  return currentAccount;
+  return currentSession?.email || null;
 }
 
 export function isCurrentProfileComplete() {
@@ -1186,58 +1231,27 @@ export function isCurrentProfileComplete() {
   return Boolean(me && me.name && me.name.trim() && me.birthDate);
 }
 
-export function registerAccountInMock({ account, password }) {
-  const accounts = loadAccounts();
-  if (accounts.some((a) => a.account === account)) {
-    throw new Error('這個帳號已經被註冊了');
-  }
-  // 密碼僅存在 localStorage 假後端供展示，之後改接真正的登入 API
-  saveAccounts([...accounts, { account, password }]);
-  currentAccount = account;
-  saveSession(account);
-  state = buildEmptyAccountState(account);
-  persist();
-  notify();
-  return { account, isNew: true };
-}
-
-export function loginAccountInMock({ account, password }) {
-  const accounts = loadAccounts();
-  const found = accounts.find((a) => a.account === account);
-  if (!found) {
-    throw new Error('找不到這個帳號，要不要先註冊？');
-  }
-  if (found.password !== password) {
-    throw new Error('密碼不正確');
-  }
-  currentAccount = account;
-  saveSession(account);
-  state = loadStateForAccount(account);
-  persist();
-  notify();
-  return {
-    account,
-    isNew: false,
-    profileComplete: isCurrentProfileComplete(),
-  };
-}
-
 /**
- * 讓假後端切換到指定帳號（真正的登入改由 Supabase Auth 處理後使用）
- * 傳入 null 代表登出
+ * 讓假後端切換到指定使用者（登入由 Supabase Auth 處理後呼叫）
+ * @param {{ userId: string, email: string } | null} session - 傳入 null 代表登出
  */
-export function switchMockAccount(account) {
-  currentAccount = account || null;
-  saveSession(currentAccount);
-  state = currentAccount ? loadStateForAccount(currentAccount) : buildEmptyAccountState('');
-  persist();
-  notify();
-}
+export function switchMockAccount(session) {
+  if (!session || !session.userId) {
+    currentSession = null;
+    saveSession(null);
+    state = buildEmptyAccountState('');
+    notify();
+    return;
+  }
 
-export function logoutAccountInMock() {
-  currentAccount = null;
-  saveSession(null);
-  state = buildEmptyAccountState('');
+  const nextSession = {
+    userId: session.userId,
+    email: normalizeEmail(session.email),
+  };
+  currentSession = nextSession;
+  saveSession(nextSession);
+  state = loadStateForAccount(nextSession);
+  persist();
   notify();
 }
 
@@ -1306,14 +1320,14 @@ export function subscribe(listener) {
 }
 
 export function resetMock() {
-  if (!currentAccount) return state;
-  if (currentAccount === DEMO_ACCOUNT) {
-    state = buildStateForAccount(DEMO_ACCOUNT);
+  if (!currentSession?.userId) return state;
+  if (isDemoAccount(currentSession.userId, currentSession.email)) {
+    state = buildStateForAccount(currentSession.userId, DEMO_ACCOUNT);
   } else {
     // 非 demo 帳號重設時保留個人資料（暱稱、性別、生日、地區、自我介紹、頭像），
     // 只清空測驗結果、邀請、好友、聊天、略過紀錄、成就、金幣、穿戴並還原起始配件
     const prevMe = state.users.find((u) => u.id === CURRENT_USER_ID);
-    const fresh = buildEmptyAccountState(currentAccount);
+    const fresh = buildEmptyAccountState(currentSession.email);
     state = {
       ...fresh,
       users: fresh.users.map((u) =>

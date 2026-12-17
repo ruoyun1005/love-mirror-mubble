@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PersonaCanvas, SafeAreaLayout } from '../design-system';
+import { useAuth } from '../hooks/useAuth';
 
 const TOP_PERSONAS = [
   { id: 'star', size: 120, left: -12, top: -36, rotate: 0 },
@@ -31,6 +32,30 @@ const BOTTOM_PERSONAS = [
  */
 export function SplashPage() {
   const navigate = useNavigate();
+  const { isAuthenticated, profileComplete, profileName, email, logout } = useAuth();
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const ctaLabel = !isAuthenticated
+    ? '開始探索 →'
+    : profileComplete
+      ? `${profileName || email}，歡迎回來！ →`
+      : '繼續建立個人檔案 →';
+
+  const ctaTarget = !isAuthenticated
+    ? '/login'
+    : profileComplete
+      ? '/explore'
+      : '/create-profile';
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await logout();
+    } finally {
+      setLoggingOut(false);
+    }
+  };
 
   return (
     <SafeAreaLayout padded={false} className="bg-[#27319b]" contentClassName="pt-0 bg-[#27319b]">
@@ -124,14 +149,25 @@ export function SplashPage() {
             ))}
           </div>
 
-          <div className="absolute inset-x-6 bottom-10 z-20">
+          <div className="absolute inset-x-6 bottom-8 z-20 flex flex-col items-center gap-3">
             <button
               type="button"
-              onClick={() => navigate('/login')}
+              onClick={() => navigate(ctaTarget)}
               className="w-full h-[58px] rounded-button bg-[#d9f959] text-[#1e1a63] font-bold text-[18px] shadow-[0_4px_0_0_#1e1a63] hover:brightness-95 active:translate-y-[2px] transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
-              開始探索 →
+              {ctaLabel}
             </button>
+
+            {isAuthenticated && (
+              <button
+                type="button"
+                disabled={loggingOut}
+                onClick={handleLogout}
+                className="px-3 py-1 rounded-pill bg-[#1e1a63]/75 text-white/95 text-sub font-bold hover:text-white hover:bg-[#1e1a63]/90 transition-colors cursor-pointer disabled:opacity-50 backdrop-blur-xs"
+              >
+                {loggingOut ? '登出中…' : '不是你？登出'}
+              </button>
+            )}
           </div>
         </div>
       </div>

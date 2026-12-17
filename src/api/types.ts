@@ -47,7 +47,7 @@
 
 export type my_profile = {
   user_id: string             // auth 的 uuid
-  username: string
+  user_name: string
   gender: string
   birthdate: string           // 'YYYY-MM-DD'
   photo: string | null
@@ -138,7 +138,7 @@ export type recommendation_section = 'best' | 'interested'
 
 export type recommendation = {
   user_id: string
-  username: string
+  user_name: string
   photo: string | null
   bio: string | null
   location: string
@@ -193,7 +193,7 @@ export type friend = {
   match_id: number
   room_id: number
   user_id: string
-  username: string
+  user_name: string
   photo: string | null
   location: string
   partner_tag_code: string | null
