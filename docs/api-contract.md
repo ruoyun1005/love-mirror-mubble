@@ -48,6 +48,7 @@
 | **`user.primary_persona_tag_id` 欄位** | **需要新增** | 使用者自行指定的代表角色（外鍵參照 `per_tag`，可為 `null`）。僅允許設為該使用者在 `gets` 表中已解鎖的人格；首次完成測驗自動寫入，重做測驗導致原代表人格被覆蓋時同步更新為該份測驗的新人格。 |
 | **`per_tag.persona_id` 與 `opener` 欄位** | **需要新增** | `persona_id` 對應前端 Design System 的角色圖示 id（如 `green-apple`、`ladybug`）；`opener` 為該標籤預設的破冰開場白提示句。 |
 | **`gets.quiz_id` 欄位與唯一約束** | **需要新增** | `gets` 表需補上 `quiz_id` 欄位並設定 **`(user_id, quiz_id)` 唯一**，才能做到重做測驗覆蓋舊結果；另請確認與現有 `quiz_fills` 表是否用途重複、要保留哪一張。 |
+| **`quiz_fills.scores` 欄位** | **需要新增** | 完整測驗結果報告頁的「你的價值觀光譜」與「主要傾向 %」需要記錄該次作答對應 4 個人格的百分比分數（例如 `jsonb` 格式 `{ "tag-commitment": 60, "tag-loyalty": 20, "tag-rel-autonomy": 0, "tag-growth": 20 }`）。目前暫由前端本地暫存，之後需要資料庫在 `quiz_fills` 存入各人格分數，跨裝置與重新登入後才能一致顯示。 |
 | **`matchrequest.tag_id` 欄位與欄位調整** | **需要新增／調整** | 破冰邀請開頭訊息**沿用現有 `icebreaker_message` 欄位**（不需另建 `message` 欄位）；只需**新增 `tag_id`** 記錄寄件人選擇的對象特質標籤（`per_tag`）。另需將 **`end_time` 改為可為 `null`**，且 **`status` 統一為小寫**（`pending` / `accepted` / `declined`）。 |
 
 ---
@@ -556,7 +557,7 @@
 ```
 
 #### `getResult(quizId)`
-- **用途**：測驗解鎖頁與結果頁讀取目前使用者在該份測驗的結果人格，並動態計算同頻推薦對象（與探索頁共用排除規則：排除自己、已略過、已有邀請往來者，最多前 3 位）。
+- **用途**：測驗解鎖頁與完整結果報告頁讀取目前使用者在該份測驗的結果人格、完成日期、4 個人格的光譜分數（待資料庫於 `quiz_fills` 補上 `scores` 欄位；未提供時前端顯示 `—%` 與待提供提示），以及從 `calculate` 表查詢同一份測驗中與自己人格契合度最高的前 3 個人格（查詢時兩個人格編號小的在前）。
 - **參數**：`quizId: string`
 - **回傳範例 JSON**：
 ```json
