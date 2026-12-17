@@ -273,18 +273,18 @@ export async function getQuiz(quizId) {
     summaryIdx >= 0
       ? toFrontendQuizSummary(summaries[summaryIdx], summaryIdx)
       : toFrontendQuizSummary(
-          {
-            code: detail.code,
-            name: detail.name,
-            category: detail.code,
-            description: '',
-            question_count: detail.questions.length,
-            is_completed: false,
-            my_tag_code: null,
-            completed_at: null,
-          },
-          0,
-        );
+        {
+          code: detail.code,
+          name: detail.name,
+          category: detail.code,
+          description: '',
+          question_count: detail.questions.length,
+          is_completed: false,
+          my_tag_code: null,
+          completed_at: null,
+        },
+        0,
+      );
 
   const keys = ['A', 'B', 'C', 'D'];
   const questions = (detail.questions || []).map((q) => ({
