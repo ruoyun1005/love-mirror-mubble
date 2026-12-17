@@ -12,6 +12,14 @@ FOR select
 TO authenticated
 USING (user_id = (select auth.uid()));
 --
+--insert
+CREATE POLICY "Enable insert for users based on user_id"
+ON "profile"
+as permissive
+FOR insert
+TO authenticated
+WITH CHECK ( user_id = (select auth.uid()));
+--
 --update
 CREATE POLICY "Enable update profile for users based on user_id"
 ON "profile"
@@ -306,6 +314,7 @@ GRANT SELECT ON achievement TO authenticated;
 -- 玩家個人資料（鎖住 user_id、coins、createddate、account，僅開放修改基本資料）
 GRANT SELECT ON profile TO authenticated;
 GRANT UPDATE (user_name, gender, birthdate, photo, location, bio) ON profile TO authenticated;
+GRANT INSERT (user_id, user_name, gender, birthdate, photo, location, bio) ON profile TO authenticated;
 
 -- 測驗紀錄、標籤、背包、穿搭、成就與金幣明細（寫入全走後端函式）
 GRANT SELECT ON quiz_fills TO authenticated;
