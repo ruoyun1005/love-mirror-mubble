@@ -22,7 +22,7 @@
 ### 現有 Supabase 資料表
 | 資料表 | 用途 | 對應前端 API 模組 |
 |---|---|---|
-| `user` | 使用者基本資料（暱稱、性別、生日、城市、自介、大頭貼） | `userApi`、`recommendationsApi`、`invitesApi`、`friendsApi`、`chatApi` |
+| `profile` | 使用者基本資料（暱稱、性別、生日、城市、自介、大頭貼） | `userApi`、`recommendationsApi`、`invitesApi`、`friendsApi`、`chatApi` |
 | `quiz` | 價值觀測驗清單（5 大維度） | `quizApi` |
 | `question` | 測驗題目 | `quizApi` |
 | `option` | 題目選項與對應的 `per_tag` | `quizApi` |
