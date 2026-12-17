@@ -15,7 +15,7 @@ import type {
 function toRecommendation(r: any): recommendation {
   return {
     user_id: r.user_id,
-    username: r.username,
+    user_name: r.user_name ?? r.username,
     photo: r.photo ?? null,
     bio: r.bio ?? null,
     location: r.location,
@@ -31,7 +31,7 @@ function toRecommendation(r: any): recommendation {
  * 首頁推薦：依兩人共同做過的測驗，平均契合分數
  * section = 'best'（最適配，門檻 80）或 'interested'（可能感興趣，門檻 50）
  * rpc：get_recommendations(p_section text, p_limit int)
- *   RETURNS TABLE (user_id uuid, username text, photo text, bio text, location text, birthdate date,
+ *   RETURNS TABLE (user_id uuid, user_name text, photo text, bio text, location text, birthdate date,
  *                  score int, shared_quiz_count int,
  *                  primary_tag_code text,   -- 對方的代表角色
  *                  tags jsonb)              -- [{ "code", "per_tagname", "quiz_code" }, ...]
@@ -169,7 +169,7 @@ export async function listFriends(): Promise<friend[]> {
     match_id: r.match_id,
     room_id: r.room_id,
     user_id: r.partner_id,
-    username: r.partner_name,
+    user_name: r.partner_name,
     photo: r.partner_photo,
     location: r.partner_location,
     partner_tag_code: r.partner_tag_code,

@@ -7,7 +7,7 @@ export const PROFILE_TABLE = 'profile';
 
 // 建立或更新個人檔案時要送的欄位：user_id 由登入狀態決定，photo 之後接 Storage 再處理
 export type ProfileInput = {
-  username: string;
+  user_name: string;
   gender: string;
   birthdate: string;
   location: string;
@@ -52,7 +52,7 @@ export async function getMe(): Promise<my_profile | null> {
 
   return {
     user_id: data.user_id,
-    username: data.username,
+    user_name: data.user_name,
     gender: data.gender,
     birthdate: data.birthdate,
     photo: data.photo ?? null,
