@@ -1,6 +1,6 @@
 import { supabase } from './supabaseClient';
 import { fail, requireUserId } from './helpers';
-import type { chat_preview, chat_room, message } from './types';
+import type { chat_preview, message } from './types';
 
 function toMessage(m: any): message {
   return {
@@ -13,37 +13,40 @@ function toMessage(m: any): message {
 }
 
 /**
- * 聊天列表：我的聊天室，含對方資料、契合分數、最後一則訊息
+ * 聊天列表：我的聊天室，含對方資料、契合分數、最後一則訊息，依最後訊息時間新到舊
  * rpc：list_my_rooms()
- *   RETURNS TABLE (room_id int, partner_id uuid, partner_name text, partner_photo text,
- *                  partner_tag_code text, score int, last_message text, last_message_time timestamptz)
+ *   RETURNS TABLE (room_id int, match_id int,
+ *                  partner_id uuid, partner_name text, partner_photo text, partner_location text,
+ *                  partner_tag_code text,   -- 對方的代表角色
+ *                  score int,
+ *                  matched_at timestamptz,  -- chatroom.created_time
+ *                  last_message text, last_message_time timestamptz)
  */
 export async function listRooms(): Promise<chat_preview[]> {
   const { data, error } = await supabase.rpc('list_my_rooms');
   if (error) fail(error);
   return (data ?? []).map((r: any) => ({
     room_id: r.room_id,
+    match_id: r.match_id,
     partner_id: r.partner_id,
     partner_name: r.partner_name,
     partner_photo: r.partner_photo ?? null,
+    partner_location: r.partner_location ?? '',
     partner_tag_code: r.partner_tag_code ?? null,
     score: r.score ?? 0,
+    matched_at: r.matched_at,
     last_message: r.last_message ?? null,
     last_message_time: r.last_message_time ?? null,
   }));
 }
 
 /**
- * 單一聊天室的基本資料（RLS 只讓成員讀得到）
+ * 單一聊天室（聊天室頁上方的對方資料、角色、契合分數）
+ * 從 list_my_rooms 取出這一間，不需要另外的資料庫函數；不是成員就回傳 null
  */
-export async function getRoom(roomId: number): Promise<chat_room | null> {
-  const { data, error } = await supabase
-    .from('chatroom')
-    .select('room_id, match_id, created_time')
-    .eq('room_id', roomId)
-    .maybeSingle();
-  if (error) fail(error);
-  return (data as chat_room | null) ?? null;
+export async function getRoom(roomId: number): Promise<chat_preview | null> {
+  const rooms = await listRooms();
+  return rooms.find((r) => r.room_id === roomId) ?? null;
 }
 
 /**
