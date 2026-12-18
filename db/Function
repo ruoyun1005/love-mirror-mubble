@@ -12,3 +12,167 @@ AS $$
       AND (m.receiver_id = auth.uid() OR m.sender_id = auth.uid())
   );
 $$;
+
+CREATE OR REPLACE FUNCTION public.is_room_member(p_room_id INT)
+RETURNS BOOLEAN
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.chatroom c
+    JOIN public.matchrequest m ON c.match_id = m.match_id
+    WHERE c.room_id = p_room_id
+      AND (m.receiver_id = auth.uid() OR m.sender_id = auth.uid())
+  );
+$$;
+
+
+CREATE OR REPLACE FUNCTION public.buy_item(p_item_code TEXT)
+RETURNS INT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_user_id UUID := auth.uid();
+  v_coins   INT;
+  v_item_id INT;
+  v_price   INT;
+BEGIN
+  -- 防止重複扣款
+  SELECT coins 
+  INTO v_coins
+  FROM public.profile
+  WHERE user_id = v_user_id
+  FOR UPDATE;
+
+  IF v_coins IS NULL THEN
+    RAISE EXCEPTION '找不到使用者資料';
+  END IF;
+
+  -- 查詢配件資訊
+  SELECT item_id, price 
+  INTO v_item_id, v_price
+  FROM public.item
+  WHERE code = p_item_code;
+
+  IF v_item_id IS NULL THEN
+    RAISE EXCEPTION '配件不存在';
+  END IF;
+
+  -- 檢查是否已經擁有
+  IF EXISTS (
+    SELECT 1 FROM public.owns
+    WHERE user_id = v_user_id AND item_id = v_item_id
+  ) THEN
+    RAISE EXCEPTION '已經擁有此配件';
+  END IF;
+
+  -- 檢查餘額
+  IF v_coins < v_price THEN
+    RAISE EXCEPTION '餘額不足以付款';
+  END IF;
+
+  -- 寫入擁有紀錄與收支（Trigger 自動扣 profile.coins）
+  INSERT INTO public.owns (user_id, item_id)
+  VALUES (v_user_id, v_item_id);
+
+  INSERT INTO public.coin_ledger (user_id, amount, reason, source_key)
+  VALUES (v_user_id, -v_price, 'buy_item', 'buy_item:' || p_item_code);
+
+  -- 回傳購買後的餘額
+  RETURN v_coins - v_price;
+END;
+$$;
+
+--coin_ledger有新資料即執行函式
+CREATE TRIGGER trg_sync_profile_coins
+AFTER INSERT ON public.coin_ledger
+FOR EACH ROW
+EXECUTE FUNCTION sync_profile_coins();
+
+CREATE OR REPLACE FUNCTION public.sync_profile_coins()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  UPDATE public.profile
+  SET coins = coins + NEW.amount
+  WHERE user_id = NEW.user_id;
+
+  RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.equip_item(
+  p_ptag_code TEXT,
+  p_slot TEXT,
+  p_item_code TEXT
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_user_id   UUID := auth.uid();
+  v_ptag_id   INT;
+  v_item_id   INT;
+  v_item_slot TEXT;
+BEGIN
+  -- 查詢標籤 ID
+  SELECT ptag_id INTO v_ptag_id
+  FROM public.per_tag
+  WHERE code = p_ptag_code;
+
+  -- 查詢配件 ID 與部位
+  SELECT item_id, slot INTO v_item_id, v_item_slot
+  FROM public.item
+  WHERE code = p_item_code;
+
+  -- 檢查部位是否相符
+  IF v_item_slot <> p_slot THEN
+    RAISE EXCEPTION '錯誤穿法';
+  END IF;
+
+
+  IF v_item_id IS NULL THEN 
+    RAISE EXCEPTION '配件不存在'; 
+  END IF;
+
+  -- 寫入或更新穿搭
+  INSERT INTO public.equips (user_id, ptag_id, slot, item_id)
+  VALUES (v_user_id, v_ptag_id, p_slot, v_item_id)
+  ON CONFLICT (user_id, ptag_id, slot)
+  DO UPDATE SET item_id = EXCLUDED.item_id;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.get_compatibility(p_other_id UUID)
+RETURNS INT
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_score INT;
+BEGIN
+  SELECT ROUND(AVG(c.score))::INT
+  INTO v_score
+  FROM public.quiz_fills me
+  JOIN public.quiz_fills other
+    ON me.quiz_id = other.quiz_id
+  JOIN public.compatibility c
+    ON c.ptag_id = me.ptag_id
+   AND c.target_tag_id = other.ptag_id
+  WHERE me.user_id = auth.uid()
+    AND other.user_id = p_other_id;
+
+  RETURN v_score;
+END;
+$$;
