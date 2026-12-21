@@ -257,6 +257,8 @@ for SELECT
 to authenticated
 using (true);
 --
+REVOKE ALL ON public.compatibility FROM anon, authenticated;
+--
 --
 --gets 的 rls policy
 ALTER TABLE gets ENABLE ROW LEVEL SECURITY;
