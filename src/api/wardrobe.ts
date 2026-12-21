@@ -4,7 +4,7 @@ import type { achievement, outfit_slot, owned_item, shop_item, slot } from './ty
 
 /**
  * 更衣室、商店、成就（第二階段）
- * 依語彤 12/16 的設計：item、owns、equips、achievement、earns、coin_ledger
+ * 依 12/16 的設計：item、owns、equips、achievement、earns、coin_ledger
  * 這幾張表建好之前，這裡的函式會回傳「找不到資料表」的錯誤
  */
 
