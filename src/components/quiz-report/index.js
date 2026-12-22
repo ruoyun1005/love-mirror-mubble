@@ -6,3 +6,4 @@ export { StrengthCard } from './StrengthCard';
 export { BlindSpotReminder } from './BlindSpotReminder';
 export { MatchRecommendations } from './MatchRecommendations';
 export { Disclaimer } from './Disclaimer';
+export { ExportCardSheet } from './ExportCardSheet';
