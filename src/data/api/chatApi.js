@@ -2,6 +2,7 @@ import * as supabaseChat from '../../api/chat';
 import * as supabaseMatch from '../../api/match';
 import { requireUserId } from '../../api/helpers';
 import { PERSONA_REPORTS } from '../content/personaReports';
+import { getPartnerOutfits } from './partnerOutfitApi';
 
 const AVATAR_BG_BY_VARIANT = {
   rose: 'bg-rose/70',
@@ -63,7 +64,7 @@ function formatRoomTime(iso) {
   return weekdays[d.getDay()];
 }
 
-function toFrontendRoom(r) {
+function toFrontendRoom(r, partnerOutfit = {}) {
   const meta = getTagMeta(r.partner_tag_code);
   const lastTimeIso = normalizeUtcTimestamp(r.last_message_time || r.matched_at || '');
   return {
@@ -73,7 +74,7 @@ function toFrontendRoom(r) {
     name: r.partner_name || '同頻好友',
     personaId: meta.personaId,
     personaName: meta.name,
-    partnerOutfit: {},
+    partnerOutfit,
     avatarBg: AVATAR_BG_BY_VARIANT[meta.variant] || 'bg-aurora',
     matchScore: typeof r.score === 'number' ? r.score : 0,
     lastMessage: r.last_message || '已解鎖聊天室，打聲招呼吧！',
@@ -136,7 +137,13 @@ async function buildIcebreakerFirstMessage(roomId, matchId) {
  */
 export async function listRooms() {
   const rooms = await supabaseChat.listRooms();
-  return rooms.map(toFrontendRoom);
+  const outfitMap = await getPartnerOutfits(
+    rooms.map((r) => ({
+      userId: r.partner_id,
+      tagCode: r.partner_tag_code,
+    })),
+  );
+  return rooms.map((r) => toFrontendRoom(r, outfitMap.get(r.partner_id) || {}));
 }
 
 /**
@@ -153,7 +160,10 @@ export async function getRoom(roomId) {
   if (!room) {
     throw new Error('找不到此聊天室。');
   }
-  return toFrontendRoom(room);
+  const outfitMap = await getPartnerOutfits([
+    { userId: room.partner_id, tagCode: room.partner_tag_code },
+  ]);
+  return toFrontendRoom(room, outfitMap.get(room.partner_id) || {});
 }
 
 /**

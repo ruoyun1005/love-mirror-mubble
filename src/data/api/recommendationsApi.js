@@ -26,6 +26,7 @@ import { requireUserId } from '../../api/helpers';
 import { PERSONA_REPORTS } from '../content/personaReports';
 import { getState } from '../mock/mockBackend';
 import { sendInvite as sendInviteFromInvites } from './invitesApi';
+import { getPartnerOutfits } from './partnerOutfitApi';
 
 const SKIP_STORAGE_PREFIX = 'mmbubble-skips:';
 
@@ -81,7 +82,7 @@ function getTagMeta(tagCode) {
   };
 }
 
-function toFrontendCandidate(rec) {
+function toFrontendCandidate(rec, outfitObj = {}) {
   const recTags = Array.isArray(rec.tags) ? rec.tags : [];
   const primaryCode = rec.primary_tag_code || recTags[0]?.code || 'tag-commitment';
   const primaryMeta = getTagMeta(primaryCode);
@@ -111,6 +112,11 @@ function toFrontendCandidate(rec) {
   if (rec.score >= 90) categories.push('high-match');
   if (recTags.some((t) => t.quiz_code === 'intimacy')) categories.push('intimacy');
 
+  const outfit = Object.entries(outfitObj || {}).map(([slot, itemId]) => ({
+    slot,
+    itemId,
+  }));
+
   return {
     id: rec.user_id,
     name: rec.user_name || '神秘泡泡',
@@ -118,7 +124,7 @@ function toFrontendCandidate(rec) {
     city: rec.location || '',
     bio: rec.bio || '',
     personaId: primaryMeta.personaId,
-    outfit: [], // TODO: 待後端推薦回傳對方穿搭 equips 後補上
+    outfit,
     matchScore: typeof rec.score === 'number' ? rec.score : 0,
     categoryLabel: QUIZ_SHORT_LABEL[primaryQuizCode] || '親密關係與承諾',
     stageTone: STAGE_TONE_BY_TONE[primaryMeta.variant] || 'lavender-rose',
@@ -157,8 +163,16 @@ export async function fetchRecommendations({ limit = 20 } = {}) {
     }
   }
 
-  const candidates = [...byUserId.values()]
-    .map(toFrontendCandidate)
+  const uniqueRecs = [...byUserId.values()];
+  const outfitMap = await getPartnerOutfits(
+    uniqueRecs.map((rec) => ({
+      userId: rec.user_id,
+      tagCode: rec.primary_tag_code || rec.tags?.[0]?.code || null,
+    })),
+  );
+
+  const candidates = uniqueRecs
+    .map((rec) => toFrontendCandidate(rec, outfitMap.get(rec.user_id) || {}))
     .sort((a, b) => b.matchScore - a.matchScore);
 
   return {

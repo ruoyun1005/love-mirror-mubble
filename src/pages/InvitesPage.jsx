@@ -174,10 +174,10 @@ export function InvitesPage({ defaultTab }) {
                         invite.avatarBg || 'bg-aurora',
                       ].join(' ')}
                     >
-                      <PersonaCanvas
-                        personaId={invite.personaId}
+                      <Character
+                        id={invite.personaId}
+                        outfit={invite.partnerOutfit}
                         size={46}
-                        showDefaultOutfit={false}
                       />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -265,10 +265,10 @@ export function InvitesPage({ defaultTab }) {
                         invite.avatarBg || 'bg-aurora',
                       ].join(' ')}
                     >
-                      <PersonaCanvas
-                        personaId={invite.personaId}
+                      <Character
+                        id={invite.personaId}
+                        outfit={invite.partnerOutfit}
                         size={42}
-                        showDefaultOutfit={false}
                       />
                     </div>
                     <div className="min-w-0">
