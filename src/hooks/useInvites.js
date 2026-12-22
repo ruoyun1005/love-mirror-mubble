@@ -40,17 +40,33 @@ export function useInvites() {
     });
   }, [load]);
 
-  const accept = useCallback(async (requestId) => {
-    return acceptInviteApi(requestId);
-  }, []);
+  const accept = useCallback(
+    async (requestId) => {
+      const res = await acceptInviteApi(requestId);
+      setReceived((prev) => prev.filter((item) => item.id !== requestId));
+      load({ silent: true });
+      return res;
+    },
+    [load],
+  );
 
-  const decline = useCallback(async (requestId) => {
-    await declineInviteApi(requestId);
-  }, []);
+  const decline = useCallback(
+    async (requestId) => {
+      await declineInviteApi(requestId);
+      setReceived((prev) => prev.filter((item) => item.id !== requestId));
+      load({ silent: true });
+    },
+    [load],
+  );
 
-  const sendInvite = useCallback(async (toUserId, payload) => {
-    return sendInviteApi(toUserId, payload);
-  }, []);
+  const sendInvite = useCallback(
+    async (toUserId, payload) => {
+      const res = await sendInviteApi(toUserId, payload);
+      load({ silent: true });
+      return res;
+    },
+    [load],
+  );
 
   return {
     status,

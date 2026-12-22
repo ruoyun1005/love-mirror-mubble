@@ -278,9 +278,9 @@ export const CATALOG_ITEMS = [
     mirrorForLeft: true,
     price: 60,
     src: stripedSocksSvg,
-    boxW: 16,
-    boxH: 50,
-    inset: '6% 18.75% 58% 18.75%',
+    boxW: 30,
+    boxH: 36,
+    inset: '0%',
   },
   {
     id: 'white-socks',
@@ -292,9 +292,9 @@ export const CATALOG_ITEMS = [
     price: 50,
     equippedByDefault: false,
     src: whiteSocksSvg,
-    boxW: 16,
-    boxH: 46,
-    inset: '6.52% 18.75% 58.7% 18.75%',
+    boxW: 30,
+    boxH: 36,
+    inset: '0%',
   },
 
   // 手持 (slot: handR / handL / handL+handR)

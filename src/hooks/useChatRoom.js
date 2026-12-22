@@ -3,11 +3,11 @@ import {
   getRoom,
   listMessages,
   sendMessage as sendMessageApi,
+  subscribeMessages,
 } from '../data/api/chatApi';
-import { subscribe } from '../data/mock/mockBackend';
 
 /**
- * 讀取單一聊天室資訊與歷史訊息（依網址 roomId，重整不遺失）
+ * 讀取單一聊天室資訊與歷史訊息，並透過 Supabase Realtime 訂閱新訊息
  */
 export function useChatRoom(roomId) {
   const [status, setStatus] = useState('loading');
@@ -45,10 +45,16 @@ export function useChatRoom(roomId) {
 
   useEffect(() => {
     load();
-    return subscribe(() => {
-      load({ silent: true });
-    });
   }, [load]);
+
+  useEffect(() => {
+    if (!roomId) return undefined;
+    return subscribeMessages(roomId, (incoming) => {
+      setMessages((prev) =>
+        prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming],
+      );
+    });
+  }, [roomId]);
 
   const sendMessage = useCallback(
     async (text) => {
@@ -56,6 +62,9 @@ export function useChatRoom(roomId) {
       setSending(true);
       try {
         const msg = await sendMessageApi(roomId, text);
+        setMessages((prev) =>
+          prev.some((m) => m.id === msg.id) ? prev : [...prev, msg],
+        );
         return msg;
       } finally {
         setSending(false);

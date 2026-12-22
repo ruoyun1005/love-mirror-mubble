@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { buyItem as buyItemApi, listShopItems } from '../data/api/shopApi';
-import { subscribe } from '../data/mock/mockBackend';
+import { onDataChange } from '../data/api/syncBus';
 
 /**
  * 讀取並訂閱造型商店商品與購買操作
@@ -28,7 +28,7 @@ export function useShop() {
 
   useEffect(() => {
     load();
-    return subscribe(() => {
+    return onDataChange(() => {
       load({ silent: true });
     });
   }, [load]);

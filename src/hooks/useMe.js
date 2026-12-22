@@ -4,6 +4,7 @@ import {
   setPrimaryPersona as setPrimaryPersonaApi,
   updateMe as updateMeApi,
 } from '../data/api/userApi';
+import { onDataChange } from '../data/api/syncBus';
 import { subscribe } from '../data/mock/mockBackend';
 
 /**
@@ -31,10 +32,16 @@ export function useMe() {
 
   useEffect(() => {
     load();
-    const unsubscribe = subscribe(() => {
+    const unsubMock = subscribe(() => {
       load({ silent: true });
     });
-    return unsubscribe;
+    const unsubData = onDataChange(() => {
+      load({ silent: true });
+    });
+    return () => {
+      unsubMock();
+      unsubData();
+    };
   }, [load]);
 
   const updateMe = useCallback(async (patch) => {

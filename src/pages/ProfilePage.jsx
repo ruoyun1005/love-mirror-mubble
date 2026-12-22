@@ -389,7 +389,7 @@ export function ProfilePage() {
                   <div className="min-w-0">
                     <p className="text-body font-bold text-ink truncate">{item.name}</p>
                     <Text variant="caption" className="text-hint tabular-nums">
-                      {item.progress} · +{item.rewardCoins} 泡泡幣
+                      {item.description ? `${item.description} · ` : ''}+{item.rewardCoins} 泡泡幣
                     </Text>
                   </div>
                 </div>
@@ -397,9 +397,7 @@ export function ProfilePage() {
                 {item.earned ? (
                   <span className="text-sub font-medium text-teal shrink-0">已達成</span>
                 ) : (
-                  <span className="text-sub font-medium text-hint tabular-nums shrink-0">
-                    {item.progress}
-                  </span>
+                  <span className="text-sub font-medium text-hint shrink-0">未達成</span>
                 )}
               </div>
             ))}

@@ -7,6 +7,7 @@ import {
   logout as logoutApi,
   register as registerApi,
 } from '../data/api/authApi';
+import { getMe as getSupabaseMe } from '../api/profile';
 import { CURRENT_USER_ID, getState, subscribe } from '../data/mock/mockBackend';
 
 function readCurrentProfileName() {
@@ -24,13 +25,24 @@ export function useAuth() {
   const [profileName, setProfileName] = useState(() => readCurrentProfileName());
   const [loading, setLoading] = useState(true);
 
-  // 重新讀取登入狀態，以及 profile 是否已建立
+  // 重新讀取登入狀態，以及 profile 是否已建立與暱稱
   const refresh = useCallback(async () => {
     try {
       const s = await getSession();
       setSession(s);
-      setProfileComplete(s ? await isProfileComplete(s.userId) : false);
-      setProfileName(s ? readCurrentProfileName() : '');
+      if (!s) {
+        setProfileComplete(false);
+        setProfileName('');
+        return;
+      }
+      try {
+        const me = await getSupabaseMe();
+        setProfileComplete(Boolean(me));
+        setProfileName(me?.user_name?.trim() || '');
+      } catch {
+        setProfileComplete(await isProfileComplete(s.userId));
+        setProfileName(readCurrentProfileName());
+      }
     } catch {
       setSession(null);
       setProfileComplete(false);

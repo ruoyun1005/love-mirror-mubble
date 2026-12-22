@@ -1,18 +1,88 @@
-import {
-  CURRENT_USER_ID,
-  getMockQueryMode,
-  getState,
-  getUserPrimaryPersona,
-  mockDelay,
-  mutateState,
-} from '../mock/mockBackend';
-import { saveMyProfile } from '../../api/profile';
+import * as supabaseProfile from '../../api/profile';
+import * as supabaseQuiz from '../../api/quiz';
+import { PERSONA_REPORTS } from '../content/personaReports';
+import { emitDataChange } from './syncBus';
+import { getOutfit } from './wardrobeApi';
 
-function buildMeResponse(state, user) {
-  const primary = getUserPrimaryPersona(state, CURRENT_USER_ID);
+async function resolvePrimaryPersona(primaryTagCode) {
+  let resolvedCode = primaryTagCode || null;
+
+  // 若資料庫 profile.primary_ptag_id 為 null，從已解鎖人格中取最近解鎖的一筆作為代表
+  if (!resolvedCode) {
+    try {
+      const unlocked = await supabaseQuiz.listUnlockedPersonas();
+      if (unlocked.length > 0) {
+        resolvedCode = unlocked[unlocked.length - 1].code;
+      }
+    } catch {
+      resolvedCode = null;
+    }
+  }
+
+  if (!resolvedCode) {
+    return {
+      personaTagId: null,
+      personaId: null,
+      personaName: null,
+      outfit: {},
+    };
+  }
+
+  const report = PERSONA_REPORTS[resolvedCode];
+  let outfit = {};
+  try {
+    outfit = await getOutfit(resolvedCode);
+  } catch {
+    outfit = {};
+  }
+
   return {
-    ...user,
-    age: computeAge(user.birthDate),
+    personaTagId: resolvedCode,
+    personaId: report?.personaId || null,
+    personaName: report?.name || null,
+    outfit,
+  };
+}
+
+function buildEmptyMe() {
+  return {
+    id: '',
+    name: '',
+    gender: 'unspecified',
+    birthDate: '',
+    city: '',
+    bio: '',
+    photoUrl: null,
+    coins: 0,
+    age: null,
+    primaryPersonaTagId: null,
+    primaryPersonaId: null,
+    primaryPersonaName: null,
+    primaryOutfit: {},
+  };
+}
+
+/**
+ * 取得目前登入者資料（從 Supabase profile、gets、equips 讀取）
+ */
+export async function getMe() {
+  const profile = await supabaseProfile.getMe();
+  if (!profile) {
+    return buildEmptyMe();
+  }
+
+  const primary = await resolvePrimaryPersona(profile.primary_ptag_code);
+
+  return {
+    id: profile.user_id,
+    name: profile.user_name || '',
+    gender: profile.gender || 'unspecified',
+    birthDate: profile.birthdate || '',
+    city: profile.location || '',
+    bio: profile.bio || '',
+    photoUrl: profile.photo ?? null,
+    coins: typeof profile.coins === 'number' ? profile.coins : 0,
+    age: computeAge(profile.birthdate),
     primaryPersonaTagId: primary.personaTagId,
     primaryPersonaId: primary.personaId,
     primaryPersonaName: primary.personaName,
@@ -21,80 +91,20 @@ function buildMeResponse(state, user) {
 }
 
 /**
- * 取得目前登入者資料
- * @returns {Promise<{
- *   id: string,
- *   name: string,
- *   gender: string,
- *   birthDate: string,
- *   city: string,
- *   bio: string,
- *   photoUrl: string | null,
- *   coins: number,
- *   age: number | null,
- * }>}
- */
-export async function getMe() {
-  // TODO: 之後改成呼叫資料庫（讀取目前登入者的 users 紀錄）
-  await mockDelay(300, 500);
-
-  if (getMockQueryMode() === 'error') {
-    throw new Error('暫時無法取得使用者資料，請稍後再試。');
-  }
-
-  const state = getState();
-  const user = state.users.find((u) => u.id === CURRENT_USER_ID);
-  if (!user) {
-    throw new Error('找不到目前登入的使用者資料。');
-  }
-
-  return buildMeResponse(state, user);
-}
-
-/**
- * 設定目前使用者的代表角色（必須為已解鎖的人格，否則 throw）
+ * 設定目前使用者的代表角色（透過 Supabase RPC set_primary_persona 驗證並更新）
  * @param {string} personaTagId
  */
 export async function setPrimaryPersona(personaTagId) {
-  // TODO: 之後改成呼叫資料庫（驗證 gets 已解鎖後更新 user.primary_persona_tag_id）
-  await mockDelay(200, 400);
-
-  if (getMockQueryMode() === 'error') {
-    throw new Error('更新代表角色失敗，請稍後再試。');
-  }
-
-  const state = getState();
-  const isUnlocked = state.quizResults.some(
-    (r) => r.userId === CURRENT_USER_ID && r.personaTagId === personaTagId,
-  );
-  if (!isUnlocked) {
-    throw new Error('只能選擇已解鎖的人格作為代表角色。');
-  }
-
-  mutateState((s) => ({
-    ...s,
-    users: s.users.map((u) =>
-      u.id === CURRENT_USER_ID ? { ...u, primaryPersonaTagId: personaTagId } : u,
-    ),
-  }));
-
-  const nextState = getState();
-  const updated = nextState.users.find((u) => u.id === CURRENT_USER_ID);
-  return buildMeResponse(nextState, updated);
+  await supabaseProfile.setPrimaryPersona(personaTagId);
+  emitDataChange('profile');
+  return getMe();
 }
 
 /**
- * 更新目前登入者的個人資料
+ * 更新目前登入者的個人資料（寫入 Supabase profile 表）
  * @param {Partial<{ name: string, gender: string, birthDate: string, city: string, bio: string, photoUrl: string | null }>} patch
  */
 export async function updateMe(patch) {
-  // TODO: 之後改成呼叫資料庫（更新目前登入者的 users 紀錄）
-  await mockDelay(300, 500);
-
-  if (getMockQueryMode() === 'error') {
-    throw new Error('儲存個人資料失敗，請稍後再試。');
-  }
-
   const allowedKeys = ['name', 'gender', 'birthDate', 'city', 'bio', 'photoUrl'];
   const sanitized = {};
   for (const key of allowedKeys) {
@@ -103,10 +113,17 @@ export async function updateMe(patch) {
     }
   }
 
-  // 先算出更新後的完整資料，寫進 Supabase 的 profile 表（第一次會新增，之後是更新）
-  const current = getState().users.find((u) => u.id === CURRENT_USER_ID) || {};
-  const merged = { ...current, ...sanitized };
-  await saveMyProfile({
+  const existing = await supabaseProfile.getMe();
+  const merged = {
+    name: existing?.user_name || '',
+    gender: existing?.gender || 'unspecified',
+    birthDate: existing?.birthdate || '',
+    city: existing?.location || '',
+    bio: existing?.bio || '',
+    ...sanitized,
+  };
+
+  await supabaseProfile.saveMyProfile({
     user_name: merged.name,
     gender: merged.gender,
     birthdate: merged.birthDate,
@@ -114,35 +131,23 @@ export async function updateMe(patch) {
     bio: merged.bio ? merged.bio : null,
   });
 
-  // 其他頁面目前還讀假資料，所以假後端也同步更新
-  mutateState((s) => ({
-    ...s,
-    users: s.users.map((u) => (u.id === CURRENT_USER_ID ? { ...u, ...sanitized } : u)),
-  }));
-
-  const nextState = getState();
-  const updated = nextState.users.find((u) => u.id === CURRENT_USER_ID);
-  return buildMeResponse(nextState, updated);
+  emitDataChange('profile');
+  return getMe();
 }
 
 /**
- * 取得目前使用者的泡泡幣收支紀錄（最新在前，預設最近 20 筆）
+ * 取得目前使用者的泡泡幣收支紀錄（從 Supabase coin_ledger 表讀取，最新在前）
  * @param {number} [limit=20]
- * @returns {Promise<Array<{ id: string, userId: string, amount: number, reason: string, sourceKey: string | null, time: string }>>}
  */
 export async function listCoinLedger(limit = 20) {
-  // TODO: 之後改成呼叫資料庫（查詢 coin_ledger 表 where user_id = me order by time desc limit N）
-  await mockDelay(200, 350);
-
-  if (getMockQueryMode() === 'error') {
-    throw new Error('暫時無法載入泡泡幣紀錄，請稍後再試。');
-  }
-
-  const ledger = Array.isArray(getState().coinLedger) ? getState().coinLedger : [];
-  return ledger
-    .filter((entry) => entry.userId === CURRENT_USER_ID)
-    .sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime())
-    .slice(0, limit);
+  const rows = await supabaseProfile.listCoinLedger(limit);
+  return rows.map((entry) => ({
+    id: String(entry.ledger_id),
+    amount: entry.amount,
+    reason: entry.reason,
+    sourceKey: entry.source_key ?? null,
+    time: entry.created_time,
+  }));
 }
 
 function computeAge(birthDate) {

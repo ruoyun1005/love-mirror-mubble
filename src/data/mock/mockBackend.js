@@ -15,7 +15,6 @@ export const DEMO_ACCOUNT = 'demo@lovemirror.app';
 export const DEMO_PASSWORD = 'demo1234';
 export const DEMO_USER_ID = '00000000-0000-4000-8000-000000000001';
 export const CURRENT_USER_ID = 'me';
-export const STARTER_ITEMS = ['daisy', 'striped-scarf'];
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -1100,11 +1099,8 @@ function buildEmptyAccountState(email) {
     coinLedger: [],
     lastQuizReward: null,
     lastMatchReward: null,
-    owned: STARTER_ITEMS.map((itemId) => ({
-      userId: CURRENT_USER_ID,
-      itemId,
-      time: new Date().toISOString(),
-    })),
+    // 起始配件由資料庫自動發放，假後端不再發放
+    owned: [],
     activeWardrobeTagId: null,
     equipped: base.equipped.filter((e) => e.userId !== CURRENT_USER_ID),
   };
@@ -1325,7 +1321,7 @@ export function resetMock() {
     state = buildStateForAccount(currentSession.userId, DEMO_ACCOUNT);
   } else {
     // 非 demo 帳號重設時保留個人資料（暱稱、性別、生日、地區、自我介紹、頭像），
-    // 只清空測驗結果、邀請、好友、聊天、略過紀錄、成就、金幣、穿戴並還原起始配件
+    // 只清空測驗結果、邀請、好友、聊天、略過紀錄、成就、金幣、擁有與穿戴紀錄
     const prevMe = state.users.find((u) => u.id === CURRENT_USER_ID);
     const fresh = buildEmptyAccountState(currentSession.email);
     state = {

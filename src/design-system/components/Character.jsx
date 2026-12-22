@@ -237,6 +237,9 @@ export function Character({
     }
   }
 
+  const bodyMidX = (anchors.shoulderL.x + anchors.shoulderR.x) / 2;
+  if (gripLeftPos && gripRightPos && gripLeftPos.x > bodyMidX) gripLeftPos = null;
+
   const hasFootWear = Boolean(socks || shoes || feetItem);
   const hasHandProp = Boolean(handItem);
   const renderArms = showLimbs === true || (showLimbs === 'auto' && hasHandProp);
@@ -244,6 +247,24 @@ export function Character({
 
   const armEndL = gripLeftPos || anchors.handL;
   const armEndR = gripRightPos || anchors.handR;
+
+  const leftArmInFront = Boolean(gripLeftPos) && armEndL.x > anchors.shoulderL.x;
+  const rightArmInFront = Boolean(gripRightPos) && armEndR.x < anchors.shoulderR.x;
+  const armPath = (shoulder, end, inFront, outward) => {
+    if (!inFront) return `M ${shoulder.x} ${shoulder.y} L ${end.x} ${end.y}`;
+    const elbowX = shoulder.x + outward * 14;
+    const elbowY = Math.max(end.y, shoulder.y + 12);
+    return `M ${shoulder.x} ${shoulder.y} Q ${elbowX} ${elbowY} ${end.x} ${end.y}`;
+  };
+  const arms = renderArms
+    ? [
+        { key: 'L', inFront: leftArmInFront, d: armPath(anchors.shoulderL, armEndL, leftArmInFront, -1) },
+        { key: 'R', inFront: rightArmInFront, d: armPath(anchors.shoulderR, armEndR, rightArmInFront, 1) },
+      ]
+    : [];
+  const renderArm = (arm) => (
+    <path key={arm.key} d={arm.d} fill="none" stroke="#111827" strokeWidth="4.2" strokeLinecap="round" />
+  );
 
   return (
     <div
@@ -261,28 +282,7 @@ export function Character({
           viewBox="0 0 200 200"
           className="absolute inset-0 size-full overflow-visible pointer-events-none z-0"
         >
-          {renderArms && (
-            <>
-              <line
-                x1={anchors.shoulderL.x}
-                y1={anchors.shoulderL.y}
-                x2={armEndL.x}
-                y2={armEndL.y}
-                stroke="#111827"
-                strokeWidth="4.2"
-                strokeLinecap="round"
-              />
-              <line
-                x1={anchors.shoulderR.x}
-                y1={anchors.shoulderR.y}
-                x2={armEndR.x}
-                y2={armEndR.y}
-                stroke="#111827"
-                strokeWidth="4.2"
-                strokeLinecap="round"
-              />
-            </>
-          )}
+          {arms.filter((arm) => !arm.inFront).map(renderArm)}
           {renderLegs && (
             <>
               <line
@@ -420,6 +420,16 @@ export function Character({
           s={s}
           zClass="z-80"
         />
+      )}
+
+      {arms.some((arm) => arm.inFront) && (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 200 200"
+          className="absolute inset-0 size-full overflow-visible pointer-events-none z-85"
+        >
+          {arms.filter((arm) => arm.inFront).map(renderArm)}
+        </svg>
       )}
 
       {/* Layer 10 (z-90): 手持物 */}

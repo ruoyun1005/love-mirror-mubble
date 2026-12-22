@@ -1,11 +1,7 @@
-import {
-  CURRENT_USER_ID,
-  getMockQueryMode,
-  getState,
-  getUserPrimaryPersona,
-  mockDelay,
-  mutateState,
-} from '../mock/mockBackend';
+import * as supabaseChat from '../../api/chat';
+import * as supabaseMatch from '../../api/match';
+import { requireUserId } from '../../api/helpers';
+import { PERSONA_REPORTS } from '../content/personaReports';
 
 const AVATAR_BG_BY_VARIANT = {
   rose: 'bg-rose/70',
@@ -15,9 +11,40 @@ const AVATAR_BG_BY_VARIANT = {
   blue: 'bg-blue/70',
 };
 
-function formatMsgTime(iso) {
+const HAS_TIMEZONE_REGEX = /([zZ]|[+-]\d{2}(?::?\d{2})?)$/;
+
+/**
+ * 將沒有時區後綴的 UTC 時間字串（例如 PostgreSQL timestamp without time zone）補上 Z，
+ * 避免被 new Date() 誤判為本地時間而少 8 小時；若已帶有時區（Z 或 +00:00 等）則不重複補。
+ * @param {string | null | undefined} iso
+ * @returns {string}
+ */
+export function normalizeUtcTimestamp(iso) {
   if (!iso) return '';
-  const d = new Date(iso);
+  const trimmed = String(iso).trim();
+  if (!trimmed) return '';
+  const normalizedSep = trimmed.includes(' ') && !trimmed.includes('T')
+    ? trimmed.replace(' ', 'T')
+    : trimmed;
+  if (HAS_TIMEZONE_REGEX.test(normalizedSep)) {
+    return normalizedSep;
+  }
+  return `${normalizedSep}Z`;
+}
+
+function getTagMeta(tagCode) {
+  const report = tagCode ? PERSONA_REPORTS[tagCode] : null;
+  return {
+    personaId: report?.personaId || 'cookie',
+    name: report?.name || '同頻好友',
+    variant: report?.avatarTone || 'lavender',
+  };
+}
+
+function formatMsgTime(iso) {
+  const normalized = normalizeUtcTimestamp(iso);
+  if (!normalized) return '';
+  const d = new Date(normalized);
   if (Number.isNaN(d.getTime())) return '';
   const hh = String(d.getHours()).padStart(2, '0');
   const mm = String(d.getMinutes()).padStart(2, '0');
@@ -25,179 +52,140 @@ function formatMsgTime(iso) {
 }
 
 function formatRoomTime(iso) {
-  if (!iso) return '';
-  const d = new Date(iso);
+  const normalized = normalizeUtcTimestamp(iso);
+  if (!normalized) return '';
+  const d = new Date(normalized);
   if (Number.isNaN(d.getTime())) return '';
   const diffDays = Math.floor((Date.now() - d.getTime()) / 86_400_000);
-  if (diffDays <= 0) return formatMsgTime(iso);
+  if (diffDays <= 0) return formatMsgTime(normalized);
   if (diffDays === 1) return '昨天';
   const weekdays = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
   return weekdays[d.getDay()];
 }
 
-function getPartnerInfo(state, room) {
-  const req = state.requests.find((r) => r.id === room.requestId);
-  const partnerId = req
-    ? req.senderId === CURRENT_USER_ID
-      ? req.receiverId
-      : req.senderId
-    : '';
-  const partner = state.users.find((u) => u.id === partnerId);
-  const partnerPrimary = getUserPrimaryPersona(state, partnerId);
-  const partnerTag = partnerPrimary.tag || state.personaTags[0];
-
-  const myRes = state.quizResults.filter((qr) => qr.userId === CURRENT_USER_ID);
-  const theirRes = state.quizResults.filter((qr) => qr.userId === partnerId);
-  let score = 91;
-  for (const rA of myRes) {
-    const rB = theirRes.find((r) => r.quizId === rA.quizId);
-    if (!rB) continue;
-    const c = state.compatibility.find(
-      (item) =>
-        (item.tagId === rA.personaTagId && item.targetTagId === rB.personaTagId) ||
-        (item.tagId === rB.personaTagId && item.targetTagId === rA.personaTagId),
-    );
-    if (c) {
-      score = c.score;
-      break;
-    }
-  }
-
+function toFrontendRoom(r) {
+  const meta = getTagMeta(r.partner_tag_code);
+  const lastTimeIso = normalizeUtcTimestamp(r.last_message_time || r.matched_at || '');
   return {
-    partnerId,
-    name: partner?.name || '同頻好友',
-    personaId: partnerTag.personaId,
-    personaName: partnerTag.name,
-    partnerOutfit: partnerPrimary.outfit,
-    avatarBg: AVATAR_BG_BY_VARIANT[partnerTag.variant] || 'bg-aurora',
-    matchScore: score,
+    id: String(r.room_id),
+    requestId: String(r.match_id),
+    partnerId: r.partner_id,
+    name: r.partner_name || '同頻好友',
+    personaId: meta.personaId,
+    personaName: meta.name,
+    partnerOutfit: {},
+    avatarBg: AVATAR_BG_BY_VARIANT[meta.variant] || 'bg-aurora',
+    matchScore: typeof r.score === 'number' ? r.score : 0,
+    lastMessage: r.last_message || '已解鎖聊天室，打聲招呼吧！',
+    time: formatRoomTime(lastTimeIso),
+    lastTimeIso,
+    unread: 0,
   };
 }
 
-function findRoom(state, roomIdOrPartnerId) {
-  const direct = state.rooms.find((rm) => rm.id === roomIdOrPartnerId);
-  if (direct) return direct;
-  return state.rooms.find((rm) => {
-    const req = state.requests.find((r) => r.id === rm.requestId);
-    if (!req) return false;
-    return req.senderId === roomIdOrPartnerId || req.receiverId === roomIdOrPartnerId;
-  });
+function toFrontendMessage(m, myUserId) {
+  const sendTime = normalizeUtcTimestamp(m.send_time);
+  return {
+    id: String(m.message_id),
+    roomId: String(m.room_id),
+    sender: myUserId && m.user_id === myUserId ? 'me' : 'partner',
+    text: m.message_text,
+    time: formatMsgTime(sendTime),
+    sendTime,
+  };
 }
 
 /**
- * 列出所有私密聊天室（含最後一則訊息與時間）
+ * 從 sent / received 邀請列表中找出與此聊天室對應的破冰邀請訊息，
+ * 轉成置頂第一則訊息（僅前端呈現，不寫入資料庫）
+ */
+async function buildIcebreakerFirstMessage(roomId, matchId) {
+  if (matchId == null) return null;
+  try {
+    const [sentList, receivedList] = await Promise.all([
+      supabaseMatch.listInvites('sent'),
+      supabaseMatch.listInvites('received'),
+    ]);
+
+    const sentMatch = sentList.find((inv) => inv.match_id === matchId);
+    const receivedMatch = !sentMatch
+      ? receivedList.find((inv) => inv.match_id === matchId)
+      : null;
+
+    const matched = sentMatch || receivedMatch;
+    const text = (matched?.icebreaker_message || '').trim();
+    if (!matched || !text) return null;
+
+    const sendTime = normalizeUtcTimestamp(matched.request_time);
+    return {
+      id: `icebreaker-${matched.match_id}`,
+      roomId: String(roomId),
+      sender: sentMatch ? 'me' : 'partner',
+      text,
+      time: formatMsgTime(sendTime),
+      sendTime,
+      isIcebreaker: true,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 列出所有私密聊天室（呼叫 Supabase list_my_rooms RPC）
  */
 export async function listRooms() {
-  // TODO: 之後改成呼叫資料庫（查詢 chatroom join matchrequest 與最新 message）
-  await mockDelay(300, 500);
-
-  if (getMockQueryMode() === 'error') {
-    throw new Error('載入聊天室列表失敗，請稍後再試。');
-  }
-  if (getMockQueryMode() === 'empty') {
-    return [];
-  }
-
-  const state = getState();
-  const rooms = state.rooms
-    .filter((rm) => {
-      const req = state.requests.find((r) => r.id === rm.requestId);
-      return (
-        req &&
-        req.status === 'accepted' &&
-        (req.senderId === CURRENT_USER_ID || req.receiverId === CURRENT_USER_ID)
-      );
-    })
-    .map((rm) => {
-      const partner = getPartnerInfo(state, rm);
-      const roomMsgs = state.messages
-        .filter((m) => m.roomId === rm.id)
-        .sort((a, b) => new Date(a.sendTime).getTime() - new Date(b.sendTime).getTime());
-      const lastMsg = roomMsgs[roomMsgs.length - 1] || null;
-      const lastTimeIso = lastMsg?.sendTime || rm.createdTime;
-
-      return {
-        id: rm.id,
-        requestId: rm.requestId,
-        ...partner,
-        lastMessage: lastMsg?.text || '已解鎖聊天室，打聲招呼吧！',
-        time: formatRoomTime(lastTimeIso),
-        lastTimeIso,
-        unread: lastMsg && lastMsg.userId !== CURRENT_USER_ID ? 1 : 0,
-      };
-    })
-    .sort((a, b) => new Date(b.lastTimeIso).getTime() - new Date(a.lastTimeIso).getTime());
-
-  return rooms;
+  const rooms = await supabaseChat.listRooms();
+  return rooms.map(toFrontendRoom);
 }
 
 /**
- * 取得單一聊天室資訊
- * @param {string} roomId
+ * 取得單一聊天室資訊（呼叫 Supabase getRoom）
+ * @param {string | number} roomId
  */
 export async function getRoom(roomId) {
-  // TODO: 之後改成呼叫資料庫（依 roomId 查詢單一 chatroom 與對方資訊）
-  await mockDelay(250, 450);
-
-  if (getMockQueryMode() === 'error') {
-    throw new Error('載入聊天室資訊失敗，請稍後再試。');
-  }
-
-  const state = getState();
-  const room = findRoom(state, roomId);
-  if (!room) {
+  const numericId = Number(roomId);
+  if (!roomId || Number.isNaN(numericId)) {
     throw new Error('找不到此聊天室。');
   }
 
-  return {
-    id: room.id,
-    requestId: room.requestId,
-    ...getPartnerInfo(state, room),
-  };
+  const room = await supabaseChat.getRoom(numericId);
+  if (!room) {
+    throw new Error('找不到此聊天室。');
+  }
+  return toFrontendRoom(room);
 }
 
 /**
- * 列出指定聊天室的歷史訊息
- * @param {string} roomId
+ * 列出指定聊天室的歷史訊息（呼叫 Supabase message 表，並在最上方補上破冰邀請訊息）
+ * @param {string | number} roomId
  */
 export async function listMessages(roomId) {
-  // TODO: 之後改成呼叫資料庫（查詢 message where roomId = :roomId order by sendTime asc）
-  await mockDelay(250, 450);
-
-  if (getMockQueryMode() === 'error') {
-    throw new Error('載入訊息紀錄失敗，請稍後再試。');
-  }
-
-  const state = getState();
-  const room = findRoom(state, roomId);
-  if (!room) {
+  const numericId = Number(roomId);
+  if (!roomId || Number.isNaN(numericId)) {
     throw new Error('找不到此聊天室。');
   }
 
-  return state.messages
-    .filter((m) => m.roomId === room.id)
-    .sort((a, b) => new Date(a.sendTime).getTime() - new Date(b.sendTime).getTime())
-    .map((m) => ({
-      id: m.id,
-      roomId: m.roomId,
-      sender: m.userId === CURRENT_USER_ID ? 'me' : 'partner',
-      text: m.text,
-      time: formatMsgTime(m.sendTime),
-      sendTime: m.sendTime,
-    }));
+  const [myUserId, msgs, room] = await Promise.all([
+    requireUserId(),
+    supabaseChat.listMessages(numericId),
+    supabaseChat.getRoom(numericId),
+  ]);
+
+  const mapped = msgs.map((m) => toFrontendMessage(m, myUserId));
+  const icebreaker = await buildIcebreakerFirstMessage(numericId, room?.match_id);
+  return icebreaker ? [icebreaker, ...mapped] : mapped;
 }
 
 /**
- * 傳送一則文字訊息
- * @param {string} roomId
+ * 傳送一則文字訊息（寫入 Supabase message 表）
+ * @param {string | number} roomId
  * @param {string} text
  */
 export async function sendMessage(roomId, text) {
-  // TODO: 之後改成呼叫資料庫（寫入 message 表）
-  await mockDelay(200, 400);
-
-  if (getMockQueryMode() === 'error') {
-    throw new Error('訊息傳送失敗，請稍後再試。');
+  const numericId = Number(roomId);
+  if (!roomId || Number.isNaN(numericId)) {
+    throw new Error('找不到此聊天室。');
   }
 
   const trimmed = (text || '').trim();
@@ -205,32 +193,38 @@ export async function sendMessage(roomId, text) {
     throw new Error('請輸入訊息內容。');
   }
 
-  const state = getState();
-  const room = findRoom(state, roomId);
-  if (!room) {
-    throw new Error('找不到此聊天室。');
+  const msg = await supabaseChat.sendMessage(numericId, trimmed);
+  const sendTime = normalizeUtcTimestamp(msg.send_time);
+  return {
+    id: String(msg.message_id),
+    roomId: String(msg.room_id),
+    sender: 'me',
+    text: msg.message_text,
+    time: formatMsgTime(sendTime),
+    sendTime,
+  };
+}
+
+/**
+ * 即時訂閱聊天室新訊息（呼叫 Supabase Realtime subscribeMessages）
+ * @param {string | number} roomId
+ * @param {(msg: { id: string, roomId: string, sender: 'me' | 'partner', text: string, time: string, sendTime: string }) => void} onMessage
+ * @returns {() => void} 取消訂閱函式
+ */
+export function subscribeMessages(roomId, onMessage) {
+  const numericId = Number(roomId);
+  if (!roomId || Number.isNaN(numericId)) {
+    return () => {};
   }
 
-  const now = new Date().toISOString();
-  const newMsg = {
-    id: `msg-${Date.now()}`,
-    roomId: room.id,
-    userId: CURRENT_USER_ID,
-    text: trimmed,
-    sendTime: now,
-  };
+  let myUserId = null;
+  requireUserId()
+    .then((id) => {
+      myUserId = id;
+    })
+    .catch(() => {});
 
-  mutateState((s) => ({
-    ...s,
-    messages: [...s.messages, newMsg],
-  }));
-
-  return {
-    id: newMsg.id,
-    roomId: newMsg.roomId,
-    sender: 'me',
-    text: newMsg.text,
-    time: formatMsgTime(now),
-    sendTime: now,
-  };
+  return supabaseChat.subscribeMessages(numericId, (m) => {
+    onMessage(toFrontendMessage(m, myUserId));
+  });
 }
