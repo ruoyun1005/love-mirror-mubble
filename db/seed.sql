@@ -1,7 +1,7 @@
 -- =========================================
 -- 範例資料（固定資料）
 -- 執行前請先跑 db/schema.sql
--- 插入順序：quiz → per_tag → question → option → calculate
+-- 插入順序：quiz → per_tag → question → option → calculate → item → achievement
 -- =========================================
 
 -- 測驗（5 份）
@@ -277,3 +277,44 @@ FROM (VALUES
 JOIN quiz q      ON q.code = v.quiz_code
 JOIN question qs ON qs.quiz_id = q.quiz_id AND qs.seq = v.ques_seq
 JOIN per_tag p   ON p.code = v.tag_code;
+
+
+-- 配件（29 件；is_starter = true 為註冊時贈送的起始配件）
+INSERT INTO public.item (code, name, slot, price, is_starter) VALUES
+  ('beret', '貝雷帽', 'hat', 110, false),
+  ('crown', '小皇冠', 'hat', 160, false),
+  ('cap', '棒球帽', 'hat', 100, false),
+  ('beanie', '毛帽', 'hat', 120, false),
+  ('straw-hat', '草帽', 'hat', 80, false),
+  ('daisy', '小雛菊', 'flower', 60, true),
+  ('tulip', '鬱金香', 'flower', 70, false),
+  ('round-glasses', '圓框眼鏡', 'eyes', 90, false),
+  ('sunglasses', '墨鏡', 'eyes', 150, false),
+  ('heart-glasses', '愛心眼鏡', 'eyes', 130, false),
+  ('striped-scarf', '條紋圍巾', 'neck', 100, true),
+  ('knit-scarf', '針織圍巾', 'neck', 110, false),
+  ('canvas-shoes', '帆布鞋', 'shoes', 110, false),
+  ('rain-boots', '雨靴', 'shoes', 120, false),
+  ('sneakers', '運動鞋', 'shoes', 130, false),
+  ('striped-socks', '條紋襪', 'socks', 60, false),
+  ('white-socks', '白襪', 'socks', 50, false),
+  ('camera-prop', '相機', 'hand', 130, false),
+  ('palette', '調色盤', 'hand', 100, false),
+  ('brush', '畫筆', 'hand', 70, false),
+  ('trekking-pole', '登山杖', 'hand', 110, false),
+  ('basketball', '籃球', 'hand', 90, false),
+  ('guitar', '吉他', 'hand', 90, false),
+  ('book', '書本', 'hand', 80, false),
+  ('mic', '麥克風', 'hand', 110, false),
+  ('coffee', '咖啡', 'hand', 70, false),
+  ('tennis-racket', '網球拍', 'hand', 120, false),
+  ('bouquet', '花束', 'hand', 100, false),
+  ('surfboard', '衝浪板', 'feetItem', 180, false)
+ON CONFLICT (code) DO NOTHING;
+
+-- 成就（3 項，達成時由觸發器發放獎勵）
+INSERT INTO public.achievement (code, name, description, reward_coins) VALUES
+  ('first-quiz', '完成第一份價值觀測驗', '探索你的第一個戀愛價值觀維度', 20),
+  ('first-invite', '送出第一則破冰邀請', '對一位同頻對象發出你的第一句打招呼', 30),
+  ('first-match', '解鎖第一個聊天室', '第一次和同頻對象配對成功', 40)
+ON CONFLICT (code) DO NOTHING;
