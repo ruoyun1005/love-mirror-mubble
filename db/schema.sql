@@ -1,51 +1,43 @@
-DROP TABLE IF EXISTS profile CASCADE;
-DROP TABLE IF EXISTS message CASCADE;
-DROP TABLE IF EXISTS matchrequest CASCADE;
-DROP TABLE IF EXISTS chatroom CASCADE;
-DROP TABLE IF EXISTS quiz CASCADE;
-DROP TABLE IF EXISTS question CASCADE;
-DROP TABLE IF EXISTS option CASCADE;
-DROP TABLE IF EXISTS per_tag CASCADE;
-DROP TABLE IF EXISTS gets CASCADE;
-DROP TABLE IF EXISTS quiz_fills CASCADE;
-DROP TABLE IF EXISTS calculate CASCADE;
-DROP TABLE IF EXISTS item CASCADE;
-DROP TABLE IF EXISTS achievement CASCADE;
-DROP TABLE IF EXISTS owns CASCADE;
-DROP TABLE IF EXISTS earns CASCADE;
-DROP TABLE IF EXISTS equips CASCADE;
-DROP TABLE IF EXISTS coin_ledger CASCADE;
-
-
-CREATE TABLE profile (
-  user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  user_name VARCHAR(15) NOT NULL UNIQUE,
-  gender TEXT NOT NULL CHECK (gender IN ('unspecified', 'female', 'male', 'non-binary', 'other')),
-  birthdate  DATE NOT NULL,
-  photo TEXT, 
-  location VARCHAR(10) NOT NULL,
-  bio TEXT 
-);
+-- =========================================================
+-- 戀愛魔鏡泡泡：資料表、View、索引
+-- 內容依 Supabase 線上資料庫整理（2026-12-22）
+--
+-- 在全新的 Supabase 專案依序執行：
+--   1. schema.sql  2. seed.sql  3. functions.sql  4. RLS_policy.sql
+-- =========================================================
 
 CREATE TABLE quiz (
   quiz_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  code TEXT NOT NULL UNIQUE,             -- 前端用的文字代碼，例如 'intimacy'
   name VARCHAR(20) NOT NULL,
+  code TEXT NOT NULL UNIQUE,             -- 前端用的文字代碼，例如 'intimacy'
   category VARCHAR(10) NOT NULL,
   description VARCHAR(100) NOT NULL
 );
 
 CREATE TABLE per_tag (
   ptag_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  code TEXT NOT NULL UNIQUE,             -- 前端用的文字代碼，例如 'tag-commitment'
   ptag_name VARCHAR(10) NOT NULL,
+  code TEXT NOT NULL UNIQUE,             -- 前端用的文字代碼，例如 'tag-commitment'
   description VARCHAR(100) NOT NULL,
   quiz_id INT REFERENCES quiz(quiz_id),
   UNIQUE (quiz_id, ptag_name),
   UNIQUE (ptag_id, quiz_id)
 );
 
- CREATE TABLE question (
+CREATE TABLE profile (
+  user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_name VARCHAR(15) NOT NULL UNIQUE,
+  gender TEXT NOT NULL CHECK (gender IN ('unspecified', 'female', 'male', 'non-binary', 'other')),
+  birthdate DATE NOT NULL,
+  photo TEXT,
+  location VARCHAR(10) NOT NULL,
+  bio TEXT,
+  coins INT NOT NULL DEFAULT 0 CHECK (coins >= 0),       -- 泡泡幣餘額，由 coin_ledger 的觸發器同步
+  primary_ptag_id INT REFERENCES per_tag(ptag_id),       -- 代表角色
+  created_date timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE question (
   ques_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   quiz_id INT NOT NULL REFERENCES quiz(quiz_id),
   seq INT NOT NULL,                      -- 題目在測驗中的順序（1、2、3…）
@@ -69,7 +61,8 @@ CREATE TABLE matchrequest (
   receiver_id uuid REFERENCES profile(user_id) NOT NULL,
   sender_id uuid REFERENCES profile(user_id) NOT NULL,
   status VARCHAR(20) NOT NULL DEFAULT 'pending',
-  icebreaker_message VARCHAR(100)
+  icebreaker_message VARCHAR(100),
+  ptag_id INT REFERENCES per_tag(ptag_id)                -- 邀請時選的人格標籤
 );
 
 CREATE TABLE chatroom (
@@ -94,19 +87,19 @@ CREATE TABLE gets (
 );
 
 CREATE TABLE quiz_fills (
-  user_id uuid NOT null REFERENCES profile(user_id),
-  quiz_id INT NOT null REFERENCES quiz(quiz_id),
-  ptag_id INT NOT null REFERENCES per_tag(ptag_id),
+  user_id uuid NOT NULL REFERENCES profile(user_id),
+  quiz_id INT NOT NULL REFERENCES quiz(quiz_id),
+  ptag_id INT NOT NULL REFERENCES per_tag(ptag_id),
+  fill_time timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, quiz_id),
   FOREIGN KEY (ptag_id, quiz_id) REFERENCES per_tag(ptag_id, quiz_id)
 );
 
 CREATE TABLE calculate (
-  ptag_id INT NOT null REFERENCES per_tag(ptag_id),
-  target_tag_id INT NOT null REFERENCES per_tag(ptag_id),
-  score INT NOT NULL CHECK (score BETWEEN 0 AND 100),
-  PRIMARY KEY (ptag_id, target_tag_id),
-  CHECK (ptag_id <= target_tag_id)       -- 分數沒有方向性：每組只存一列，小的 id 在前
+  ptag_id INT NOT NULL REFERENCES per_tag(ptag_id),
+  target_tag_id INT NOT NULL REFERENCES per_tag(ptag_id),
+  score INT NOT NULL,
+  PRIMARY KEY (ptag_id, target_tag_id)   -- 分數沒有方向性：每組只存一列，小的 id 在前
 );
 
 -- 兩個方向都查得到的契合度（查詢配對分數時用這個，不直接查 calculate）
@@ -172,3 +165,19 @@ CREATE TABLE coin_ledger (
     FOREIGN KEY (user_id) REFERENCES profile(user_id) ON DELETE CASCADE,
     UNIQUE (user_id, source_key)
 );
+
+
+-- ---------- 索引 ----------
+-- 主鍵與 UNIQUE 會自動建立索引，以下是依查詢另外加的
+CREATE INDEX idx_quiz_fills_ptag     ON quiz_fills (ptag_id);                  -- 用人格找使用者
+CREATE INDEX idx_matchrequest_sender ON matchrequest (sender_id);              -- 我送出的邀請
+CREATE INDEX idx_matchrequest_recv   ON matchrequest (receiver_id, status);    -- 我收到、待回覆的邀請
+CREATE INDEX idx_message_room_time   ON message (room_id, send_time);          -- 依時間讀取聊天訊息
+
+-- 同一人對同一對象，同時只能有一筆待回覆的邀請
+CREATE UNIQUE INDEX idx_matchrequest_unique_pending
+  ON matchrequest (sender_id, receiver_id) WHERE status = 'pending';
+
+
+-- ---------- 即時聊天 ----------
+ALTER PUBLICATION supabase_realtime ADD TABLE message;
