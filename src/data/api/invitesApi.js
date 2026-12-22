@@ -1,7 +1,7 @@
 import * as supabaseMatch from '../../api/match';
 import * as supabaseQuiz from '../../api/quiz';
 import { PERSONA_REPORTS } from '../content/personaReports';
-import { CURRENT_USER_ID, getState } from '../mock/mockBackend';
+import { getOutfit } from './wardrobeApi';
 
 const AVATAR_BG_BY_VARIANT = {
   rose: 'bg-rose/70',
@@ -18,18 +18,6 @@ function getTagMeta(tagCode) {
     name: report?.name || '特質標籤',
     variant: report?.avatarTone || 'lavender',
   };
-}
-
-function getLocalOutfitForTag(tagCode) {
-  if (!tagCode) return {};
-  const equipped = getState().equipped || [];
-  const outfit = {};
-  for (const eq of equipped) {
-    if (eq.userId === CURRENT_USER_ID && eq.personaTagId === tagCode) {
-      outfit[eq.slot] = eq.itemId;
-    }
-  }
-  return outfit;
 }
 
 function formatRelativeTime(iso) {
@@ -150,6 +138,9 @@ export async function getRequestById(requestId) {
 
   const myMeta = getTagMeta(detail.my_tag_code);
   const partnerMeta = getTagMeta(detail.partner_tag_code);
+  const myOutfit = detail.my_tag_code
+    ? await getOutfit(detail.my_tag_code).catch(() => ({}))
+    : {};
 
   return {
     requestId: String(detail.match_id),
@@ -158,7 +149,7 @@ export async function getRequestById(requestId) {
     name: detail.partner_name || '同頻好友',
     myPersonaId: myMeta.personaId,
     myPersonaName: myMeta.name,
-    myOutfit: getLocalOutfitForTag(detail.my_tag_code),
+    myOutfit,
     partnerPersonaId: partnerMeta.personaId,
     partnerPersonaName: partnerMeta.name,
     partnerOutfit: {},

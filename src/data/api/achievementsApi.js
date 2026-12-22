@@ -9,7 +9,6 @@ import * as supabaseWardrobe from '../../api/wardrobe';
  *   rewardCoins: number,
  *   earned: boolean,
  *   earnedTime: string | null,
- *   progress: string,
  * }>>}
  */
 export async function listAchievements() {
@@ -24,7 +23,6 @@ export async function listAchievements() {
       rewardCoins: ach.reward_coins,
       earned,
       earnedTime: ach.earned_time || null,
-      progress: earned ? '1 / 1' : '0 / 1',
     };
   });
 }

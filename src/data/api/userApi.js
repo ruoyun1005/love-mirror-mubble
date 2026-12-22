@@ -1,34 +1,52 @@
 import * as supabaseProfile from '../../api/profile';
-import {
-  CURRENT_USER_ID,
-  getState,
-  getUserPrimaryPersona,
-  mutateState,
-} from '../mock/mockBackend';
+import * as supabaseQuiz from '../../api/quiz';
+import { PERSONA_REPORTS } from '../content/personaReports';
+import { emitDataChange } from './syncBus';
+import { getOutfit } from './wardrobeApi';
 
-function resolvePrimaryPersona(state, primaryTagCode) {
-  if (primaryTagCode) {
-    const tag = state.personaTags.find((t) => t.id === primaryTagCode);
-    const outfit = {};
-    for (const eq of state.equipped) {
-      if (eq.userId === CURRENT_USER_ID && eq.personaTagId === primaryTagCode) {
-        outfit[eq.slot] = eq.itemId;
+async function resolvePrimaryPersona(primaryTagCode) {
+  let resolvedCode = primaryTagCode || null;
+
+  // 若資料庫 profile.primary_ptag_id 為 null，從已解鎖人格中取最近解鎖的一筆作為代表
+  if (!resolvedCode) {
+    try {
+      const unlocked = await supabaseQuiz.listUnlockedPersonas();
+      if (unlocked.length > 0) {
+        resolvedCode = unlocked[unlocked.length - 1].code;
       }
+    } catch {
+      resolvedCode = null;
     }
+  }
+
+  if (!resolvedCode) {
     return {
-      personaTagId: primaryTagCode,
-      personaId: tag?.personaId || null,
-      personaName: tag?.name || null,
-      outfit,
+      personaTagId: null,
+      personaId: null,
+      personaName: null,
+      outfit: {},
     };
   }
-  // 若資料庫尚未啟用 profile.primary_ptag_id（第二階段），暫時沿用本地同步的代表角色
-  return getUserPrimaryPersona(state, CURRENT_USER_ID);
+
+  const report = PERSONA_REPORTS[resolvedCode];
+  let outfit = {};
+  try {
+    outfit = await getOutfit(resolvedCode);
+  } catch {
+    outfit = {};
+  }
+
+  return {
+    personaTagId: resolvedCode,
+    personaId: report?.personaId || null,
+    personaName: report?.name || null,
+    outfit,
+  };
 }
 
 function buildEmptyMe() {
   return {
-    id: CURRENT_USER_ID,
+    id: '',
     name: '',
     gender: 'unspecified',
     birthDate: '',
@@ -45,22 +63,7 @@ function buildEmptyMe() {
 }
 
 /**
- * 取得目前登入者資料（從 Supabase profile 表讀取）
- * @returns {Promise<{
- *   id: string,
- *   name: string,
- *   gender: string,
- *   birthDate: string,
- *   city: string,
- *   bio: string,
- *   photoUrl: string | null,
- *   coins: number,
- *   age: number | null,
- *   primaryPersonaTagId: string | null,
- *   primaryPersonaId: string | null,
- *   primaryPersonaName: string | null,
- *   primaryOutfit: Record<string, string>,
- * }>}
+ * 取得目前登入者資料（從 Supabase profile、gets、equips 讀取）
  */
 export async function getMe() {
   const profile = await supabaseProfile.getMe();
@@ -68,8 +71,7 @@ export async function getMe() {
     return buildEmptyMe();
   }
 
-  const state = getState();
-  const primary = resolvePrimaryPersona(state, profile.primary_ptag_code);
+  const primary = await resolvePrimaryPersona(profile.primary_ptag_code);
 
   return {
     id: profile.user_id,
@@ -94,15 +96,7 @@ export async function getMe() {
  */
 export async function setPrimaryPersona(personaTagId) {
   await supabaseProfile.setPrimaryPersona(personaTagId);
-
-  // 同步更新本地狀態，讓訂閱 mockBackend 的頁面即時刷新
-  mutateState((s) => ({
-    ...s,
-    users: s.users.map((u) =>
-      u.id === CURRENT_USER_ID ? { ...u, primaryPersonaTagId: personaTagId } : u,
-    ),
-  }));
-
+  emitDataChange('profile');
   return getMe();
 }
 
@@ -137,25 +131,18 @@ export async function updateMe(patch) {
     bio: merged.bio ? merged.bio : null,
   });
 
-  // 其他未串接頁面仍訂閱假後端，同步更新本地狀態
-  mutateState((s) => ({
-    ...s,
-    users: s.users.map((u) => (u.id === CURRENT_USER_ID ? { ...u, ...sanitized } : u)),
-  }));
-
+  emitDataChange('profile');
   return getMe();
 }
 
 /**
  * 取得目前使用者的泡泡幣收支紀錄（從 Supabase coin_ledger 表讀取，最新在前）
  * @param {number} [limit=20]
- * @returns {Promise<Array<{ id: string, userId: string, amount: number, reason: string, sourceKey: string | null, time: string }>>}
  */
 export async function listCoinLedger(limit = 20) {
   const rows = await supabaseProfile.listCoinLedger(limit);
   return rows.map((entry) => ({
     id: String(entry.ledger_id),
-    userId: CURRENT_USER_ID,
     amount: entry.amount,
     reason: entry.reason,
     sourceKey: entry.source_key ?? null,

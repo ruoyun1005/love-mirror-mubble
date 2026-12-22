@@ -2,6 +2,8 @@ import * as supabaseQuiz from '../../api/quiz';
 import { getBestMatchUsers } from '../../api/match';
 import { supabase } from '../../api/supabaseClient';
 import { PERSONA_REPORTS } from '../content/personaReports';
+import { emitDataChange } from './syncBus';
+import { getOutfit } from './wardrobeApi';
 import {
   CURRENT_USER_ID,
   getState,
@@ -414,6 +416,8 @@ export async function submitQuiz(quizId, answers) {
     };
   });
 
+  emitDataChange('quiz');
+
   const visual = TAG_VISUAL_META[winnerTagCode];
   return {
     quizId,
@@ -626,21 +630,19 @@ export async function getResult(quizId) {
 }
 
 /**
- * 列出目前使用者已解鎖的所有人格（Supabase gets 表）
+ * 列出目前使用者已解鎖的所有人格（Supabase gets 表＋equips 穿搭）
  */
 export async function listUnlockedPersonas() {
   const rows = await supabaseQuiz.listUnlockedPersonas();
-  const mockEquipped = getState().equipped || [];
 
   // 依解鎖時間由新到舊排序（src/api/quiz.ts 回傳升冪，反轉後最新在前）
-  const unlockedTags = [...rows].reverse().map((row) => {
+  const orderedRows = [...rows].reverse();
+  const outfits = await Promise.all(
+    orderedRows.map((row) => getOutfit(row.code).catch(() => ({}))),
+  );
+
+  const unlockedTags = orderedRows.map((row, idx) => {
     const visual = TAG_VISUAL_META[row.code];
-    const outfit = {};
-    for (const eq of mockEquipped) {
-      if (eq.userId === CURRENT_USER_ID && eq.personaTagId === row.code) {
-        outfit[eq.slot] = eq.itemId;
-      }
-    }
     return {
       id: row.code,
       name: row.per_tagname || visual?.name || row.code,
@@ -649,7 +651,7 @@ export async function listUnlockedPersonas() {
       personaId: visual?.personaId || 'green-apple',
       variant: visual?.variant || 'mint',
       tagline: visual?.tagline || '',
-      outfit,
+      outfit: outfits[idx] || {},
     };
   });
 
