@@ -6,6 +6,10 @@
 --   1. schema.sql  2. seed.sql  3. functions.sql  4. RLS_policy.sql
 -- =========================================================
 
+ALTER TABLE profile ADD COLUMN coins INT NOT NULL DEFAULT 0 CHECK (coins >= 0);
+ALTER TABLE profile ADD COLUMN primary_ptag_id INT REFERENCES per_tag(ptag_id);
+
+
 CREATE TABLE quiz (
   quiz_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   name VARCHAR(20) NOT NULL,
@@ -122,7 +126,7 @@ CREATE TABLE achievement(
     achievement_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     code TEXT NOT NULL UNIQUE,
     name VARCHAR(100) NOT NULL,
-    description TEXT,
+    description TEXT  NOT NULL,
     reward_coins INT NOT NULL DEFAULT 0 CHECK (reward_coins >= 0)
 );
 
