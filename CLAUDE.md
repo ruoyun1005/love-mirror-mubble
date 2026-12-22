@@ -6,7 +6,7 @@ Users: 18–30 歲的年輕族群，主要是大學生和剛進入職場的人�
 - 不喜歡以外貌為主、快速滑過的交友方式。
 - 社交防禦心較強，不想一開始就被陌生人直接私訊。
 
-Stack: React 19 + Vite 8 + TypeScript（`allowJs: true` 共存 `.jsx/.js`）+ React Router v7 + Tailwind CSS v4（`@tailwindcss/vite`）+ Oxlint + Supabase（`@supabase/supabase-js`，串接階段安裝）
+Stack: React 19 + Vite 8 + TypeScript（`allowJs: true` 共存 `.jsx/.js`）+ React Router v7 + Tailwind CSS v4（`@tailwindcss/vite`）+ Oxlint + Supabase（`@supabase/supabase-js`）
 
 ## Scope
 1. 帳號與個人檔案：歡迎登入與新手建立個人檔案（`/`, `/login`, `/create-profile`, `/onboarding`）。
@@ -24,41 +24,51 @@ Stack: React 19 + Vite 8 + TypeScript（`allowJs: true` 共存 `.jsx/.js`）+ Re
 | 角色 | 負責 | 不可修改 |
 |---|---|---|
 | 頁面 (UI) | `src/pages/`、`src/design-system/`、`src/styles/`、`src/assets/`、`src/App.jsx`、互動與訊息顯示 | `src/api/`、`db/` |
-| 串接 (API) | `src/api/`（查詢、rpc 呼叫、型別）、`src/supabaseClient.ts` | `src/pages/`、`src/design-system/` 的畫面 |
-| 資料庫 (DB) | `db/schema.sql`（表、函式、權限、RLS、測試資料） | `src/` |
+| 串接 (API) | `src/api/`（查詢、rpc 呼叫、型別、`src/api/supabaseClient.ts`） | `src/pages/`、`src/design-system/` 的畫面 |
+| 資料庫 (DB) | `db/`（`schema.sql`、`functions.sql`、`RLS_policy.sql`、`seed.sql`、`README.md`） | `src/` |
 - 串接和資料庫可以是同一人。
 - 修改別人負責的範圍：先開 issue 或在 PR 中 @ 負責人。
 
 ## 目錄結構
 ```text
 src/
-├── api/                 # （待建立）只有這裡可以 import supabase
+├── api/                 # 呼叫 Supabase（資料表查詢、RPC、即時訂閱）
+│   ├── supabaseClient.ts# 唯一的 Supabase client
 │   ├── types.ts         # 雙方約定的資料型別
-│   ├── database.types.ts# supabase gen types 自動產生，不要手改
-│   └── <table>.ts       # 每張表／每個功能一個檔案
-├── pages/               # 13 個路由頁面（只能 import src/api/ 與 src/design-system/，不可 import supabase）
-├── design-system/       # 共用 UI 元件、tokens 與假資料（不可 import supabase）
+│   ├── helpers.ts       # API 共用工具
+│   └── <domain>.ts      # auth.ts、profile.ts、quiz.ts、match.ts、chat.ts、wardrobe.ts
+├── data/                # 前端資料轉接層、靜態文案與開發用假資料
+│   ├── api/             # 整理 src/api/ 資料給 hooks 使用
+│   ├── content/         # 20 人格完整報告等靜態內容
+│   └── mock/            # 開發用假後端（mockBackend.js）
+├── hooks/               # 各頁面的資料讀取與狀態管理 hooks
+├── components/          # 跨頁共用業務元件（推薦卡、破冰彈窗、結果報告元件等）
+├── pages/               # 路由頁面（透過 hooks 讀取資料，不可直接 import supabase）
+├── design-system/       # 共用 UI 元件、tokens、角色與配件定位設定（不可 import supabase）
 ├── styles/              # Tailwind v4 入口（index.css）、tokens.css、shared.css
-├── assets/              # icons、illustrations、personas、wardrobe SVG 素材
+├── assets/              # icons、illustrations、personas、accessories SVG 素材
 ├── App.jsx              # 路由定義（react-router-dom）
-├── main.tsx             # TypeScript 入口（掛載 BrowserRouter）
-└── supabaseClient.ts    # （待建立）唯一的 Supabase client
+└── main.tsx             # TypeScript 入口（掛載 BrowserRouter）
 db/
-└── schema.sql           # （待建立）資料庫唯一的真實來源
-DESIGN_SYSTEM.md         # Design System 使用規範（tokens、元件、7 層紙娃娃疊圖）
+├── schema.sql           # 資料表與索引定義
+├── seed.sql             # 測驗、題目、選項、人格、契合度、配件、成就等初始資料
+├── functions.sql        # 資料庫函式（RPC）與觸發器
+├── RLS_policy.sql       # RLS 規則與資料表／函式權限（GRANT）
+└── README.md            # 資料庫建置與執行順序說明
+DESIGN_SYSTEM.md         # Design System 使用規範（tokens、元件、紙娃娃疊圖）
 up-to-do.md              # 各頁面對應的 Figma 設計稿連結
 ```
 
 ## 開發順序（與目前進度）
-> 目前進度：前端靜態頁面與假資料 UI（`src/pages/`、`src/design-system/`）已完成移植；後端 `db/schema.sql`、`src/api/` 與 `@supabase/supabase-js` 尚未建立。
+> 目前進度：前端頁面、Supabase 資料庫（`db/`）與 API（`src/api/`）皆已完成並串接，已部署到 Cloudflare Workers。
 
 1. 從 user story 與現有前端頁面推出資料需求。
 2. 一起定 schema → 寫進 `db/schema.sql`。
 3. 一起定 `src/api/types.ts` 與 api 函式名稱、參數、回傳型別 → 先 commit 空殼。
 4. 平行開發：
    - UI：將 `src/pages/` 內的本地假資料逐步切換為呼叫 `src/api/`，補齊 loading／error／empty 狀態。
-   - DB：在 Supabase 執行 `db/schema.sql`。
-   - API：安裝 `@supabase/supabase-js`，建立 `src/supabaseClient.ts`，把假資料換成真正的 Supabase 查詢。
+   - DB：依 `db/README.md` 順序在 Supabase 執行 `db/` 內的 SQL。
+   - API：安裝 `@supabase/supabase-js`，建立 `src/api/supabaseClient.ts`，把假資料換成真正的 Supabase 查詢。
 5. 整合測試。
 
 ## 介面約定（`src/api/`）
@@ -85,8 +95,8 @@ up-to-do.md              # 各頁面對應的 Figma 設計稿連結
 - 寫入動作進行中要停用按鈕（可使用 `<Button loading>`），避免重複送出。
 - 寫入成功或失敗後，重新載入受影響的資料。
 
-## 資料庫約定（`db/schema.sql`）
-- 所有資料庫變更都要寫進 `db/schema.sql`（或 `supabase/migrations/`），
+## 資料庫約定（`db/`）
+- 所有資料庫變更都要寫進 `db/` 對應檔案（`schema.sql` 放表與索引、`functions.sql` 放函式與觸發器、`RLS_policy.sql` 放 RLS 與權限、`seed.sql` 放初始資料），
   不可只在 Dashboard 上手動修改。
 - 每張表都要一起寫好：
   1. `create table`（PK、FK、CHECK）
@@ -104,7 +114,7 @@ up-to-do.md              # 各頁面對應的 Figma 設計稿連結
 ## 一般規則
 - 欄位名稱完全照 schema，不可自行改名。
 - 不可在前端設定 `id` 欄位，`id` 由資料庫產生。
-- 只使用 `src/supabaseClient.ts`，不可另外建立 client。
+- 只使用 `src/api/supabaseClient.ts`，不可另外建立 client。
 - 前端只能使用 anon key，不可放 `service_role` 或任何 secret key。
 
 ## 環境變數
