@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Button,
@@ -14,6 +14,7 @@ import {
   BehaviorList,
   BlindSpotReminder,
   Disclaimer,
+  ExportCardSheet,
   MatchRecommendations,
   PhilosophyCard,
   ResultHeroCard,
@@ -114,6 +115,7 @@ export function QuizResultPage() {
   const location = useLocation();
   const { quizId = 'intimacy' } = useParams();
   const [searchParams] = useSearchParams();
+  const [exportOpen, setExportOpen] = useState(false);
   const devPreviewTag = import.meta.env.DEV ? searchParams.get('previewTag') : null;
   const devPreviewResult = devPreviewTag ? buildDevPreviewData(devPreviewTag) : null;
 
@@ -213,6 +215,10 @@ export function QuizResultPage() {
             primaryPercent={result.primaryPercent}
           />
 
+          <Button variant="cta" fullWidth onClick={() => setExportOpen(true)}>
+            匯出圖文卡片
+          </Button>
+
           <ValueSpectrum
             spectrum={result.spectrum}
             primaryName={report.name}
@@ -239,6 +245,14 @@ export function QuizResultPage() {
           />
 
           <Disclaimer />
+
+          {exportOpen && (
+            <ExportCardSheet
+              report={report}
+              quizTitle={result.quiz?.title || ''}
+              onClose={() => setExportOpen(false)}
+            />
+          )}
         </>
       )}
     </SafeAreaLayout>
