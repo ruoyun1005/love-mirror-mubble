@@ -13,12 +13,12 @@ import { QuizQuestionPage } from './pages/QuizQuestionPage';
 import { QuizUnlockPage } from './pages/QuizUnlockPage';
 import { QuizResultPage } from './pages/QuizResultPage';
 import { PersonasEncyclopediaPage } from './pages/PersonasEncyclopediaPage';
+import { PersonaReportPage } from './pages/PersonaReportPage';
 import { ChatListPage } from './pages/ChatListPage';
 import { ChatRoomPage } from './pages/ChatRoomPage';
 import { WardrobePage } from './pages/WardrobePage';
 import { ShopPage } from './pages/ShopPage';
 import { ProfilePage } from './pages/ProfilePage';
-import { DevMockPanel } from './components/DevMockPanel';
 import { useAuth } from './hooks/useAuth';
 
 function RequireAuth({ children }) {
@@ -186,6 +186,14 @@ export function App() {
             </RequireAuth>
           }
         />
+        <Route
+          path="/personas/:personaId/report"
+          element={
+            <RequireAuth>
+              <PersonaReportPage />
+            </RequireAuth>
+          }
+        />
 
         {/* 10 私密聊天室列表 & 11 一對一聊天室 */}
         <Route
@@ -236,7 +244,6 @@ export function App() {
         {/* Fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-      <DevMockPanel />
     </>
   );
 }

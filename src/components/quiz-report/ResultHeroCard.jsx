@@ -9,6 +9,8 @@ export function ResultHeroCard({
   quizTitle,
   completedDate,
   primaryPercent,
+  roleLabel = '你是',
+  showPercent = true,
 }) {
   if (!report) return null;
   const { heroTheme, specs } = report;
@@ -90,25 +92,27 @@ export function ResultHeroCard({
         </div>
 
         {/* Primary tendency lime starburst (top-right) */}
-        <div className="absolute right-[4px] top-[4px] size-[76px] z-20 flex flex-col items-center justify-center">
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 76 76"
-            className="absolute inset-0 size-full drop-shadow-[0_2px_4px_rgba(41,38,77,0.08)]"
-            fill="none"
-          >
-            <path
-              d="M38 2L43.6 9.8L53 6.2L54.8 15.6L64.6 16L62.2 25.4L71.2 29.8L65.4 37.6L72 44.8L63.8 49.6L67 58.8L57.6 59.8L56.4 69.2L47.2 66.4L42.2 74.4L34.8 68.4L27.2 73.6L23.4 64.8L14 66.2L14 56.6L5 54.2L9.2 45.6L2 39.8L9.6 33.4L5.6 24.4L15 22.2L15 12.6L24.4 14.6L28.6 5.8L36.2 11.4L38 2Z"
-              fill="#d9f99d"
-            />
-          </svg>
-          <span className="relative z-10 text-[18px] font-bold leading-[1.2] text-ink tabular-nums">
-            {percentText}
-          </span>
-          <span className="relative z-10 text-[11px] font-bold leading-[1.3] text-ink">
-            主要傾向
-          </span>
-        </div>
+        {showPercent && (
+          <div className="absolute right-[4px] top-[4px] size-[76px] z-20 flex flex-col items-center justify-center">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 76 76"
+              className="absolute inset-0 size-full drop-shadow-[0_2px_4px_rgba(41,38,77,0.08)]"
+              fill="none"
+            >
+              <path
+                d="M38 2L43.6 9.8L53 6.2L54.8 15.6L64.6 16L62.2 25.4L71.2 29.8L65.4 37.6L72 44.8L63.8 49.6L67 58.8L57.6 59.8L56.4 69.2L47.2 66.4L42.2 74.4L34.8 68.4L27.2 73.6L23.4 64.8L14 66.2L14 56.6L5 54.2L9.2 45.6L2 39.8L9.6 33.4L5.6 24.4L15 22.2L15 12.6L24.4 14.6L28.6 5.8L36.2 11.4L38 2Z"
+                fill="#d9f99d"
+              />
+            </svg>
+            <span className="relative z-10 text-[18px] font-bold leading-[1.2] text-ink tabular-nums">
+              {percentText}
+            </span>
+            <span className="relative z-10 text-[11px] font-bold leading-[1.3] text-ink">
+              主要傾向
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Hashtags */}
@@ -127,7 +131,7 @@ export function ResultHeroCard({
       {/* Role title */}
       <div className="flex flex-col items-center gap-[2px] pt-1 text-center w-full">
         <p className="text-[13px] font-bold leading-[1.45]" style={accentStyle}>
-          你是
+          {roleLabel}
         </p>
         <h2 className="text-[28px] font-bold leading-[38px] text-ink">{report.name}</h2>
         <p className="text-[15px] font-medium leading-[20px]" style={accentStyle}>

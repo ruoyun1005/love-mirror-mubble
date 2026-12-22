@@ -2,6 +2,7 @@ import React from 'react';
 import anchorsData from '../data/anchors.json';
 import { PERSONAS, getPersonaById } from '../data/personas';
 import { getAccessory } from '../data/wardrobe';
+import { getPose } from '../data/poses';
 
 const ANCHOR_ID_TO_PERSONA_ID = {
   arch: 'cookie',
@@ -188,68 +189,18 @@ export function Character({
 
   // --- Feet Item (surfboard: midpoint of footL & footR, down by drop=5) ---
   const feetItem = slots.feetItem;
+  const handItem = slots.hand;
+  const pose = getPose({ characterId: anchorRecord.id, anchors, handItem, shoes, feetItem });
   const feetMidX = (anchors.footL.x + anchors.footR.x) / 2;
   const feetMidY = (anchors.footL.y + anchors.footR.y) / 2 + (feetItem?.drop ?? 5);
 
-  // --- Handheld item + handMinY clamp ---
-  const handItem = slots.hand;
-  const handMinY = anchors.handMinY ?? anchors.eyes.y + 10;
-
-  let handCenterX = anchors.handR.x;
-  let handCenterY = anchors.handR.y;
-  let gripLeftPos = null;
-  let gripRightPos = null;
-
-  if (handItem) {
-    if (handItem.mode === 'left') {
-      handCenterX = anchors.handL.x;
-      handCenterY = anchors.handL.y;
-    } else if (handItem.mode === 'both') {
-      handCenterX = (anchors.handL.x + anchors.handR.x) / 2;
-      handCenterY = Math.max(anchors.handL.y, anchors.handR.y);
-    } else {
-      handCenterX = anchors.handR.x;
-      handCenterY = anchors.handR.y;
-    }
-
-    // Calculate candidate grip Y coordinates and clamp whole item down if any grip < handMinY
-    const gripYs = [];
-    if (handItem.gripL) gripYs.push(handCenterY + handItem.gripL[1]);
-    if (handItem.gripR) gripYs.push(handCenterY + handItem.gripR[1]);
-    if (gripYs.length === 0) gripYs.push(handCenterY);
-
-    const minGripY = Math.min(...gripYs);
-    if (minGripY < handMinY) {
-      handCenterY += handMinY - minGripY;
-    }
-
-    if (handItem.gripL) {
-      gripLeftPos = {
-        x: handCenterX + handItem.gripL[0],
-        y: handCenterY + handItem.gripL[1],
-      };
-    }
-    if (handItem.gripR) {
-      gripRightPos = {
-        x: handCenterX + handItem.gripR[0],
-        y: handCenterY + handItem.gripR[1],
-      };
-    }
-  }
-
-  const bodyMidX = (anchors.shoulderL.x + anchors.shoulderR.x) / 2;
-  if (gripLeftPos && gripRightPos && gripLeftPos.x > bodyMidX) gripLeftPos = null;
-
   const hasFootWear = Boolean(socks || shoes || feetItem);
-  const hasHandProp = Boolean(handItem);
+  const hasHandProp = Boolean(handItem || feetItem);
   const renderArms = showLimbs === true || (showLimbs === 'auto' && hasHandProp);
   const renderLegs = showLimbs === true || (showLimbs === 'auto' && hasFootWear);
 
-  const armEndL = gripLeftPos || anchors.handL;
-  const armEndR = gripRightPos || anchors.handR;
-
-  const leftArmInFront = Boolean(gripLeftPos) && armEndL.x > anchors.shoulderL.x;
-  const rightArmInFront = Boolean(gripRightPos) && armEndR.x < anchors.shoulderR.x;
+  const leftArmInFront = pose.bothHands;
+  const rightArmInFront = pose.bothHands;
   const armPath = (shoulder, end, inFront, outward) => {
     if (!inFront) return `M ${shoulder.x} ${shoulder.y} L ${end.x} ${end.y}`;
     const elbowX = shoulder.x + outward * 14;
@@ -258,8 +209,8 @@ export function Character({
   };
   const arms = renderArms
     ? [
-        { key: 'L', inFront: leftArmInFront, d: armPath(anchors.shoulderL, armEndL, leftArmInFront, -1) },
-        { key: 'R', inFront: rightArmInFront, d: armPath(anchors.shoulderR, armEndR, rightArmInFront, 1) },
+        { key: 'L', inFront: leftArmInFront, d: armPath(pose.shoulderL, pose.handL, leftArmInFront, -1) },
+        { key: 'R', inFront: rightArmInFront, d: armPath(pose.shoulderR, pose.handR, rightArmInFront, 1) },
       ]
     : [];
   const renderArm = (arm) => (
@@ -286,19 +237,19 @@ export function Character({
           {renderLegs && (
             <>
               <line
-                x1={anchors.hipL.x}
-                y1={anchors.hipL.y}
-                x2={anchors.footL.x}
-                y2={anchors.footL.y}
+                x1={pose.hipL.x}
+                y1={pose.hipL.y}
+                x2={pose.footL.x}
+                y2={pose.footL.y}
                 stroke="#111827"
                 strokeWidth="4.2"
                 strokeLinecap="round"
               />
               <line
-                x1={anchors.hipR.x}
-                y1={anchors.hipR.y}
-                x2={anchors.footR.x}
-                y2={anchors.footR.y}
+                x1={pose.hipR.x}
+                y1={pose.hipR.y}
+                x2={pose.footR.x}
+                y2={pose.footR.y}
                 stroke="#111827"
                 strokeWidth="4.2"
                 strokeLinecap="round"
@@ -313,15 +264,15 @@ export function Character({
         <>
           <AccessoryBox
             item={socks}
-            x={anchors.footR.x}
-            y={anchors.footR.y}
+            x={pose.footR.x}
+            y={pose.footR.y}
             s={s}
             zClass="z-10"
           />
           <AccessoryBox
             item={socks}
-            x={anchors.footL.x}
-            y={anchors.footL.y}
+            x={pose.footL.x}
+            y={pose.footL.y}
             scaleX={-1}
             s={s}
             zClass="z-10"
@@ -334,15 +285,15 @@ export function Character({
         <>
           <AccessoryBox
             item={shoes}
-            x={anchors.footR.x}
-            y={anchors.footR.y}
+            x={pose.footR.x}
+            y={pose.footR.y}
             s={s}
             zClass="z-20"
           />
           <AccessoryBox
             item={shoes}
-            x={anchors.footL.x}
-            y={anchors.footL.y}
+            x={pose.footL.x}
+            y={pose.footL.y}
             scaleX={-1}
             s={s}
             zClass="z-20"
@@ -433,11 +384,11 @@ export function Character({
       )}
 
       {/* Layer 10 (z-90): 手持物 */}
-      {handItem && (
+      {handItem && pose.itemCenter && (
         <AccessoryBox
           item={handItem}
-          x={handCenterX}
-          y={handCenterY}
+          x={pose.itemCenter.x}
+          y={pose.itemCenter.y}
           s={s}
           zClass="z-90"
         />
@@ -450,10 +401,8 @@ export function Character({
           viewBox="0 0 200 200"
           className="absolute inset-0 size-full overflow-visible pointer-events-none z-100"
         >
-          {gripLeftPos && <circle cx={gripLeftPos.x} cy={gripLeftPos.y} r="4.2" fill="#111827" />}
-          {gripRightPos && (
-            <circle cx={gripRightPos.x} cy={gripRightPos.y} r="4.2" fill="#111827" />
-          )}
+          <circle cx={pose.handL.x} cy={pose.handL.y} r="5.5" fill="#111827" />
+          <circle cx={pose.handR.x} cy={pose.handR.y} r="5.5" fill="#111827" />
         </svg>
       )}
     </div>

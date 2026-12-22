@@ -74,6 +74,7 @@ function toFrontendRoom(r, partnerOutfit = {}) {
     name: r.partner_name || '同頻好友',
     personaId: meta.personaId,
     personaName: meta.name,
+    hasPersona: Boolean(PERSONA_REPORTS[r.partner_tag_code]),
     partnerOutfit,
     avatarBg: AVATAR_BG_BY_VARIANT[meta.variant] || 'bg-aurora',
     matchScore: typeof r.score === 'number' ? r.score : 0,

@@ -1,5 +1,5 @@
 import React from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Button,
   Card,
@@ -111,6 +111,7 @@ function buildDevPreviewData(tagCode) {
  */
 export function QuizResultPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { quizId = 'intimacy' } = useParams();
   const [searchParams] = useSearchParams();
   const devPreviewTag = import.meta.env.DEV ? searchParams.get('previewTag') : null;
@@ -144,8 +145,8 @@ export function QuizResultPage() {
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
-            onClick={() => navigate('/quiz')}
-            aria-label="返回心理測驗"
+            onClick={() => navigate(location.state?.from || '/quiz')}
+            aria-label="返回上一頁"
             className="inline-flex items-center justify-center size-[40px] rounded-full bg-white shadow-card text-ink hover:bg-aurora transition-colors cursor-pointer shrink-0"
           >
             <Icon name="back" size={18} />

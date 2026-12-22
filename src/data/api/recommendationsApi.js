@@ -82,7 +82,7 @@ function getTagMeta(tagCode) {
   };
 }
 
-function toFrontendCandidate(rec, outfitObj = {}) {
+function toFrontendCandidate(rec, outfitObj = {}, myQuizCodes = new Set()) {
   const recTags = Array.isArray(rec.tags) ? rec.tags : [];
   const primaryCode = rec.primary_tag_code || recTags[0]?.code || 'tag-commitment';
   const primaryMeta = getTagMeta(primaryCode);
@@ -109,8 +109,11 @@ function toFrontendCandidate(rec, outfitObj = {}) {
 
   const primaryQuizCode = recTags[0]?.quiz_code || 'intimacy';
   const categories = [];
-  if (rec.score >= 90) categories.push('high-match');
-  if (recTags.some((t) => t.quiz_code === 'intimacy')) categories.push('intimacy');
+  if (rec.score >= 80) categories.push('high-match');
+  // 兩人都做過的測驗，才列入該測驗的篩選
+  for (const t of recTags) {
+    if (myQuizCodes.has(t.quiz_code)) categories.push(t.quiz_code);
+  }
 
   const outfit = Object.entries(outfitObj || {}).map(([slot, itemId]) => ({
     slot,
@@ -143,8 +146,8 @@ export async function fetchRecommendations({ limit = 20 } = {}) {
     supabaseQuiz.listQuizzes(),
   ]);
 
-  const hasCompletedAnyQuiz = quizzes.some((q) => q.is_completed);
-  if (!hasCompletedAnyQuiz) {
+  const myQuizCodes = new Set(quizzes.filter((q) => q.is_completed).map((q) => q.code));
+  if (myQuizCodes.size === 0) {
     return { noQuiz: true, candidates: [] };
   }
 
@@ -172,7 +175,7 @@ export async function fetchRecommendations({ limit = 20 } = {}) {
   );
 
   const candidates = uniqueRecs
-    .map((rec) => toFrontendCandidate(rec, outfitMap.get(rec.user_id) || {}))
+    .map((rec) => toFrontendCandidate(rec, outfitMap.get(rec.user_id) || {}, myQuizCodes))
     .sort((a, b) => b.matchScore - a.matchScore);
 
   return {
