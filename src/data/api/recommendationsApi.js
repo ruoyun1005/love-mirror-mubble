@@ -20,17 +20,17 @@
  * @property {CandidateTag[]} tags
  */
 
-import {
-  CURRENT_USER_ID,
-  getMockQueryMode,
-  getState,
-  getUserPrimaryPersona,
-  mockDelay,
-  mutateState,
-} from '../mock/mockBackend';
+import * as supabaseMatch from '../../api/match';
+import * as supabaseQuiz from '../../api/quiz';
+import { requireUserId } from '../../api/helpers';
+import { PERSONA_REPORTS } from '../content/personaReports';
+import { getState } from '../mock/mockBackend';
 import { sendInvite as sendInviteFromInvites } from './invitesApi';
+import { getPartnerOutfits } from './partnerOutfitApi';
 
-const STAGE_TONE_BY_VARIANT = {
+const SKIP_STORAGE_PREFIX = 'mmbubble-skips:';
+
+const STAGE_TONE_BY_TONE = {
   rose: 'rose-pink',
   mint: 'mint',
   blue: 'blue',
@@ -38,154 +38,145 @@ const STAGE_TONE_BY_VARIANT = {
   lavender: 'lavender-rose',
 };
 
-function computeAge(birthDate) {
-  if (!birthDate) return null;
-  const birth = new Date(birthDate);
-  if (Number.isNaN(birth.getTime())) return null;
-  const today = new Date();
-  let age = today.getFullYear() - birth.getFullYear();
-  const m = today.getMonth() - birth.getMonth();
-  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) {
-    age -= 1;
+const QUIZ_SHORT_LABEL = {
+  intimacy: '親密關係與承諾',
+  equality: '平等與性別角色',
+  finance: '金錢與經濟',
+  family: '家庭與未來生涯',
+  autonomy: '自主與成長',
+};
+
+function readSkippedIds(myUserId) {
+  if (!myUserId) return new Set();
+  try {
+    const raw = localStorage.getItem(`${SKIP_STORAGE_PREFIX}${myUserId}`);
+    if (!raw) return new Set();
+    const arr = JSON.parse(raw);
+    return new Set(Array.isArray(arr) ? arr : []);
+  } catch {
+    return new Set();
   }
-  return age;
 }
 
-/**
- * 依 mockBackend 計算某位目標使用者的推薦卡片資料（供探索頁與測驗結果頁共用）
- */
-export function buildCandidatesFromState(state, { excludeUserIds = new Set(), filterQuizId = null } = {}) {
-  const myResults = state.quizResults.filter((r) => r.userId === CURRENT_USER_ID);
-  if (myResults.length === 0) {
-    return { noQuiz: true, candidates: [] };
+function writeSkippedIds(myUserId, idSet) {
+  if (!myUserId) return;
+  try {
+    localStorage.setItem(`${SKIP_STORAGE_PREFIX}${myUserId}`, JSON.stringify([...idSet]));
+  } catch {
+    // 忽略 storage 空間不足等非致命錯誤
   }
+}
 
-  const candidates = [];
+function getTagMeta(tagCode) {
+  const report = tagCode ? PERSONA_REPORTS[tagCode] : null;
+  const mockTag = tagCode
+    ? getState().personaTags.find((t) => t.id === tagCode)
+    : null;
+  return {
+    personaId: report?.personaId || mockTag?.personaId || 'cookie',
+    name: report?.name || mockTag?.name || '特質標籤',
+    variant: report?.avatarTone || mockTag?.variant || 'lavender',
+    opener:
+      mockTag?.opener ||
+      (report?.name ? `我也對「${report.name}」很有共鳴，想認識你聊聊！` : undefined),
+  };
+}
 
-  for (const user of state.users) {
-    if (user.id === CURRENT_USER_ID) continue;
-    if (excludeUserIds.has(user.id)) continue;
+function toFrontendCandidate(rec, outfitObj = {}, myQuizCodes = new Set()) {
+  const recTags = Array.isArray(rec.tags) ? rec.tags : [];
+  const primaryCode = rec.primary_tag_code || recTags[0]?.code || 'tag-commitment';
+  const primaryMeta = getTagMeta(primaryCode);
 
-    const theirResults = state.quizResults.filter((r) => r.userId === user.id);
-    if (theirResults.length === 0) continue;
+  const tags = recTags.slice(0, 3).map((t) => {
+    const meta = getTagMeta(t.code);
+    return {
+      id: t.code,
+      label: t.per_tagname || meta.name,
+      variant: meta.variant,
+      opener: meta.opener,
+    };
+  });
 
-    // 找出共同測驗並計算 compatibility 平均分
-    const sharedScores = [];
-    let primarySharedQuizId = null;
-
-    for (const myRes of myResults) {
-      if (filterQuizId && myRes.quizId !== filterQuizId) continue;
-      const theirRes = theirResults.find((r) => r.quizId === myRes.quizId);
-      if (!theirRes) continue;
-      if (!primarySharedQuizId) primarySharedQuizId = myRes.quizId;
-
-      const comp = state.compatibility.find(
-        (c) =>
-          (c.tagId === myRes.personaTagId && c.targetTagId === theirRes.personaTagId) ||
-          (c.tagId === theirRes.personaTagId && c.targetTagId === myRes.personaTagId),
-      );
-      sharedScores.push(comp ? comp.score : 85);
-    }
-
-    if (sharedScores.length === 0) continue;
-
-    const matchScore = Math.round(
-      sharedScores.reduce((sum, v) => sum + v, 0) / sharedScores.length,
-    );
-
-    const primaryInfo = getUserPrimaryPersona(state, user.id);
-    const primaryRes =
-      theirResults.find((r) => r.personaTagId === primaryInfo.personaTagId) ||
-      theirResults.find((r) => r.quizId === primarySharedQuizId) ||
-      theirResults[0];
-    const primaryTag =
-      primaryInfo.tag ||
-      state.personaTags.find((t) => t.id === primaryRes.personaTagId) ||
-      state.personaTags[0];
-    const primaryQuiz = state.quizzes.find((q) => q.id === primaryRes.quizId);
-
-    const tags = theirResults.slice(0, 3).map((r) => {
-      const t = state.personaTags.find((tag) => tag.id === r.personaTagId);
-      return {
-        id: t?.id || r.personaTagId,
-        label: t?.name || '特質標籤',
-        variant: t?.variant || 'lavender',
-        opener: t?.opener,
-      };
-    });
-
-    const outfit = state.equipped
-      .filter((eq) => eq.userId === user.id && eq.personaTagId === primaryTag.id)
-      .map((eq) => ({ slot: eq.slot, itemId: eq.itemId }));
-
-    const categories = [];
-    if (matchScore >= 90) categories.push('high-match');
-    if (theirResults.some((r) => r.quizId === 'intimacy')) categories.push('intimacy');
-
-    const stageTone =
-      user.id === 'ayang'
-        ? 'rose-pink'
-        : STAGE_TONE_BY_VARIANT[primaryTag.variant] || 'lavender-rose';
-
-    candidates.push({
-      id: user.id,
-      name: user.name,
-      age: computeAge(user.birthDate),
-      city: user.city,
-      bio: user.bio,
-      personaId: primaryTag.personaId,
-      outfit,
-      matchScore,
-      categoryLabel: primaryQuiz?.shortName || '親密關係與承諾',
-      stageTone,
-      categories,
-      tags,
+  // 若對方沒有回傳 tags 陣列，至少補上代表角色標籤供破冰邀請選用
+  if (tags.length === 0 && primaryCode) {
+    tags.push({
+      id: primaryCode,
+      label: primaryMeta.name,
+      variant: primaryMeta.variant,
+      opener: primaryMeta.opener,
     });
   }
 
-  candidates.sort((a, b) => b.matchScore - a.matchScore);
-  return { noQuiz: false, candidates };
+  const primaryQuizCode = recTags[0]?.quiz_code || 'intimacy';
+  const categories = [];
+  if (rec.score >= 80) categories.push('high-match');
+  // 兩人都做過的測驗，才列入該測驗的篩選
+  for (const t of recTags) {
+    if (myQuizCodes.has(t.quiz_code)) categories.push(t.quiz_code);
+  }
+
+  const outfit = Object.entries(outfitObj || {}).map(([slot, itemId]) => ({
+    slot,
+    itemId,
+  }));
+
+  return {
+    id: rec.user_id,
+    name: rec.user_name || '神秘泡泡',
+    age: rec.age ?? null,
+    city: rec.location || '',
+    bio: rec.bio || '',
+    personaId: primaryMeta.personaId,
+    outfit,
+    matchScore: typeof rec.score === 'number' ? rec.score : 0,
+    categoryLabel: QUIZ_SHORT_LABEL[primaryQuizCode] || '親密關係與承諾',
+    stageTone: STAGE_TONE_BY_TONE[primaryMeta.variant] || 'lavender-rose',
+    categories,
+    tags,
+  };
 }
 
 /**
- * 取得探索頁與測驗結果頁共用的排除名單（已略過、已有邀請往來）
- */
-export function getExcludedUserIds(state) {
-  const excluded = new Set();
-  for (const sk of state.skips) {
-    if (sk.userId === CURRENT_USER_ID) excluded.add(sk.targetUserId);
-  }
-  for (const req of state.requests) {
-    if (req.senderId === CURRENT_USER_ID) excluded.add(req.receiverId);
-    if (req.receiverId === CURRENT_USER_ID) excluded.add(req.senderId);
-  }
-  return excluded;
-}
-
-/**
- * 取得探索頁推薦名單
+ * 取得探索頁推薦名單（呼叫 Supabase get_recommendations RPC）
  * @param {{ limit?: number }} [options]
  */
-export async function fetchRecommendations({ limit } = {}) {
-  // TODO: 之後改成呼叫資料庫（依共同測驗計算 compatibility 平均並排除已略過與已有邀請者）
-  await mockDelay(300, 600);
+export async function fetchRecommendations({ limit = 20 } = {}) {
+  const [myUserId, quizzes] = await Promise.all([
+    requireUserId(),
+    supabaseQuiz.listQuizzes(),
+  ]);
 
-  const mode = getMockQueryMode();
-  if (mode === 'error') {
-    throw new Error('暫時無法載入推薦名單，請稍後再試。');
-  }
-  if (mode === 'noQuiz') {
+  const myQuizCodes = new Set(quizzes.filter((q) => q.is_completed).map((q) => q.code));
+  if (myQuizCodes.size === 0) {
     return { noQuiz: true, candidates: [] };
   }
-  if (mode === 'empty') {
-    return { noQuiz: false, candidates: [] };
+
+  const [best, interested] = await Promise.all([
+    supabaseMatch.getRecommendations('best', limit),
+    supabaseMatch.getRecommendations('interested', limit),
+  ]);
+
+  const skipped = readSkippedIds(myUserId);
+  const byUserId = new Map();
+  for (const rec of [...best, ...interested]) {
+    if (!rec?.user_id || rec.user_id === myUserId) continue;
+    if (skipped.has(rec.user_id)) continue;
+    if (!byUserId.has(rec.user_id)) {
+      byUserId.set(rec.user_id, rec);
+    }
   }
 
-  const state = getState();
-  const excluded = getExcludedUserIds(state);
+  const uniqueRecs = [...byUserId.values()];
+  const outfitMap = await getPartnerOutfits(
+    uniqueRecs.map((rec) => ({
+      userId: rec.user_id,
+      tagCode: rec.primary_tag_code || rec.tags?.[0]?.code || null,
+    })),
+  );
 
-  const { noQuiz, candidates } = buildCandidatesFromState(state, { excludeUserIds: excluded });
-  if (noQuiz) return { noQuiz: true, candidates: [] };
+  const candidates = uniqueRecs
+    .map((rec) => toFrontendCandidate(rec, outfitMap.get(rec.user_id) || {}, myQuizCodes))
+    .sort((a, b) => b.matchScore - a.matchScore);
 
   return {
     noQuiz: false,
@@ -195,30 +186,18 @@ export async function fetchRecommendations({ limit } = {}) {
 
 /**
  * 略過一位推薦人選
+ * TODO: 雲端資料庫目前尚未建立 skips 表，略過暫存於前端 localStorage，待後端補上 skips 表後改寫入資料庫
  * @param {string} userId
  */
 export async function skipCandidate(userId) {
-  // TODO: 之後改成呼叫資料庫（寫入 skips 表）
-  await mockDelay(250, 450);
-
-  if (getMockQueryMode() === 'error') {
-    throw new Error('略過失敗，請稍後再試。');
-  }
-
-  mutateState((s) => {
-    const exists = s.skips.some(
-      (sk) => sk.userId === CURRENT_USER_ID && sk.targetUserId === userId,
-    );
-    if (exists) return s;
-    return {
-      ...s,
-      skips: [...s.skips, { userId: CURRENT_USER_ID, targetUserId: userId }],
-    };
-  });
+  const myUserId = await requireUserId();
+  const skipped = readSkippedIds(myUserId);
+  skipped.add(userId);
+  writeSkippedIds(myUserId, skipped);
 }
 
 /**
- * 送出破冰邀請（委派至 invitesApi，確保與信箱連動）
+ * 送出破冰邀請（委派至 invitesApi）
  */
 export async function sendInvite(candidateId, payload) {
   return sendInviteFromInvites(candidateId, payload);
@@ -227,9 +206,7 @@ export async function sendInvite(candidateId, payload) {
 /**
  * 清除目前使用者的略過紀錄（讓使用者在看完推薦時可重設略過）
  */
-export function clearMySkips() {
-  mutateState((s) => ({
-    ...s,
-    skips: s.skips.filter((sk) => sk.userId !== CURRENT_USER_ID),
-  }));
+export async function clearMySkips() {
+  const myUserId = await requireUserId();
+  writeSkippedIds(myUserId, new Set());
 }

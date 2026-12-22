@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Button, Card, Character, Heading, Icon, PersonaCanvas, SafeAreaLayout, Text } from '../design-system';
+import { Button, Card, Character, Heading, Icon, PersonaCanvas, Text } from '../design-system';
 import { useChatRoom } from '../hooks/useChatRoom';
+import { useKeyboardViewport } from '../hooks/useKeyboardViewport';
 import { useMe } from '../hooks/useMe';
 
 const MAX_MESSAGE_LENGTH = 200;
@@ -18,31 +19,35 @@ export function ChatRoomPage() {
 
   const [draft, setDraft] = useState('');
   const [sendError, setSendError] = useState('');
-  const listEndRef = useRef(null);
+  const listRef = useRef(null);
+  const { top, height, keyboardOpen } = useKeyboardViewport();
 
   useEffect(() => {
-    if (messages.length > 0) {
-      listEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [messages.length]);
+    const list = listRef.current;
+    if (list) list.scrollTop = list.scrollHeight;
+  }, [messages.length, status, height, sendError]);
 
   const handleSend = async (e) => {
     e.preventDefault();
     const trimmed = draft.trim();
     if (!trimmed || sending) return;
     setSendError('');
+    setDraft('');
     try {
       await sendMessage(trimmed);
-      setDraft('');
     } catch (err) {
+      setDraft((current) => current || trimmed);
       setSendError(err?.message || '訊息傳送失敗，請稍後再試');
     }
   };
 
   return (
-    <SafeAreaLayout padded={false} contentClassName="pt-0 flex flex-col">
+    <div
+      className="fixed inset-x-0 mx-auto w-full max-w-[402px] bg-canvas text-ink flex flex-col overflow-hidden"
+      style={{ top: `${top}px`, height: `${height}px` }}
+    >
       {/* Sticky Top Header */}
-      <header className="sticky top-0 z-20 bg-white border-b border-line/70 px-4 pt-12 pb-3 flex items-center justify-between gap-2">
+      <header className="shrink-0 z-20 bg-white border-b border-line/70 px-4 pt-12 pb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
@@ -61,7 +66,7 @@ export function ChatRoomPage() {
                   room.avatarBg || 'bg-rose/70',
                 ].join(' ')}
               >
-                <PersonaCanvas personaId={room.personaId} size={36} showDefaultOutfit={false} />
+                <Character id={room.personaId} outfit={room.partnerOutfit} size={36} />
               </div>
 
               <div className="min-w-0">
@@ -81,15 +86,23 @@ export function ChatRoomPage() {
 
         <button
           type="button"
-          onClick={() => navigate('/personas')}
-          className="h-[32px] px-3.5 rounded-pill bg-aurora text-primary text-caption font-bold hover:bg-lavender transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          disabled={!room?.hasPersona}
+          onClick={() =>
+            navigate(`/personas/${room.personaId}/report`, {
+              state: { from: `/chat/${chatId}`, partnerName: room.name },
+            })
+          }
+          className="h-[32px] px-3.5 rounded-pill bg-aurora text-primary text-caption font-bold hover:bg-lavender transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           角色分析
         </button>
       </header>
 
       {/* Message Stream */}
-      <div className="flex-1 flex flex-col gap-4 px-5 py-4 overflow-y-auto">
+      <div
+        ref={listRef}
+        className="flex-1 min-h-0 flex flex-col gap-4 px-5 py-4 overflow-y-auto overscroll-contain"
+      >
         {status === 'loading' && (
           <div className="flex flex-col gap-3 animate-pulse pt-4">
             <div className="h-[48px] w-[68%] rounded-[22px] bg-white/80" />
@@ -119,7 +132,7 @@ export function ChatRoomPage() {
 
             {messages.length === 0 ? (
               <div className="py-10 flex flex-col items-center text-center gap-2">
-                <PersonaCanvas personaId={room.personaId} size={76} showDefaultOutfit={false} />
+                <Character id={room.personaId} outfit={room.partnerOutfit} size={76} />
                 <Text variant="sub" className="text-muted">
                   還沒有訊息，先傳一句招呼開始聊天吧！
                 </Text>
@@ -171,23 +184,25 @@ export function ChatRoomPage() {
         {sendError && (
           <p className="text-caption font-bold text-[#9d174d] text-center">{sendError}</p>
         )}
-        <div ref={listEndRef} />
       </div>
 
       {/* Bottom Input Composer */}
       <form
         onSubmit={handleSend}
-        className="sticky bottom-0 z-20 bg-white border-t border-line/70 px-4 py-3 pb-7 flex items-center gap-2.5"
+        className={[
+          'shrink-0 z-20 bg-white border-t border-line/70 px-4 pt-3 flex items-center gap-2.5',
+          keyboardOpen ? 'pb-3' : 'pb-7',
+        ].join(' ')}
       >
-        <div className="flex-1 flex items-center bg-[#f3f4f6] rounded-pill px-4 h-[46px] gap-2">
+        <div className="flex-1 min-w-0 flex items-center bg-[#f3f4f6] rounded-pill px-4 h-[46px] gap-2">
           <input
             type="text"
             value={draft}
-            disabled={sending || status !== 'ready'}
+            disabled={status !== 'ready'}
             maxLength={MAX_MESSAGE_LENGTH}
             onChange={(e) => setDraft(e.target.value)}
             placeholder="傳送訊息…"
-            className="flex-1 min-w-0 bg-transparent text-body text-ink placeholder:text-hint focus:outline-none disabled:opacity-50"
+            className="flex-1 w-0 min-w-0 bg-transparent text-[16px] text-ink placeholder:text-hint focus:outline-none disabled:opacity-50"
           />
           <span className="text-caption text-hint tabular-nums shrink-0">
             {draft.length} / {MAX_MESSAGE_LENGTH}
@@ -198,12 +213,13 @@ export function ChatRoomPage() {
           type="submit"
           aria-label="傳送訊息"
           disabled={!draft.trim() || sending || status !== 'ready'}
+          onMouseDown={(e) => e.preventDefault()}
           className="size-[46px] rounded-full bg-primary text-white inline-flex items-center justify-center shadow-primary hover:bg-primary-hover active:scale-95 transition-all cursor-pointer disabled:opacity-50 shrink-0"
         >
           <Icon name="send" size={20} />
         </button>
       </form>
-    </SafeAreaLayout>
+    </div>
   );
 }
 

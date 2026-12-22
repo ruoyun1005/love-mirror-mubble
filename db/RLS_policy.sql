@@ -1,4 +1,8 @@
---RLS POLICTY
+-- =========================================================
+-- 戀愛魔鏡泡泡：RLS 權限規則與 GRANT
+-- 內容依 Supabase 線上資料庫整理（2026-12-22）
+-- 執行前請先跑 schema.sql 與 functions.sql
+-- =========================================================
 --
 --
 --profile 的 rls policy
@@ -173,6 +177,14 @@ TO authenticated
 USING ( user_id = (select auth.uid()) )
 WITH CHECK ( user_id = (select auth.uid()) );
 --
+--delete
+CREATE POLICY "Enable delete equips for users based on user_id"
+ON "equips"
+as permissive
+FOR DELETE
+TO authenticated
+USING ( user_id = (select auth.uid()) );
+--
 --
 --owns 的 rls policy
 ALTER TABLE owns ENABLE ROW LEVEL SECURITY;
@@ -257,6 +269,8 @@ for SELECT
 to authenticated
 using (true);
 --
+REVOKE ALL ON public.compatibility FROM anon, authenticated;
+--
 --
 --gets 的 rls policy
 ALTER TABLE gets ENABLE ROW LEVEL SECURITY;
@@ -311,7 +325,7 @@ GRANT SELECT ON item TO authenticated;
 GRANT SELECT ON achievement TO authenticated;
 
 
--- 玩家個人資料（鎖住 user_id、coins、createddate、account，僅開放修改基本資料）
+-- 玩家個人資料
 GRANT SELECT ON profile TO authenticated;
 GRANT UPDATE (user_name, gender, birthdate, photo, location, bio) ON profile TO authenticated;
 GRANT INSERT (user_id, user_name, gender, birthdate, photo, location, bio) ON profile TO authenticated;
@@ -321,7 +335,7 @@ GRANT SELECT ON quiz_fills TO authenticated;
 GRANT SELECT ON gets TO authenticated;
 GRANT SELECT ON owns TO authenticated;
 GRANT SELECT ON earns TO authenticated;
-GRANT SELECT ON equips TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON equips TO authenticated;
 GRANT SELECT ON coin_ledger TO authenticated;
 
 -- 配對與聊天室（只有 message 允許前端直接 INSERT）
@@ -341,9 +355,20 @@ GRANT EXECUTE ON FUNCTION send_match_request TO authenticated;
 GRANT EXECUTE ON FUNCTION respond_match_request TO authenticated;
 GRANT EXECUTE ON FUNCTION buy_item TO authenticated;
 GRANT EXECUTE ON FUNCTION equip_item TO authenticated;
+GRANT EXECUTE ON FUNCTION unequip_item TO authenticated;
+GRANT EXECUTE ON FUNCTION set_primary_persona TO authenticated;
+GRANT EXECUTE ON FUNCTION list_my_invites TO authenticated;
+GRANT EXECUTE ON FUNCTION list_my_rooms TO authenticated;
+GRANT EXECUTE ON FUNCTION get_match_detail TO authenticated;
+REVOKE EXECUTE ON FUNCTION equip_item, unequip_item FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION get_compatibility FROM anon;
+
+-- 只給觸發器用，不開放前端呼叫（否則使用者可以自己領成就）
+REVOKE ALL ON FUNCTION grant_achievement, check_achievements, grant_starter_items
+  FROM PUBLIC, anon, authenticated;
 
 
 --==========================================
--- 4. 刷新 Supabase API 快取
+-- 3. 刷新 Supabase API 快取
 --
 NOTIFY pgrst, 'reload schema';

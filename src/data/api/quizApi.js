@@ -1,10 +1,22 @@
 import * as supabaseQuiz from '../../api/quiz';
 import { getBestMatchUsers } from '../../api/match';
+import { supabase } from '../../api/supabaseClient';
+import { PERSONA_REPORTS } from '../content/personaReports';
+import { emitDataChange } from './syncBus';
+import { getOutfit } from './wardrobeApi';
 import {
   CURRENT_USER_ID,
   getState,
   mutateState,
 } from '../mock/mockBackend';
+
+const QUIZ_TAG_CODES = {
+  intimacy: ['tag-commitment', 'tag-loyalty', 'tag-rel-autonomy', 'tag-growth'],
+  equality: ['tag-equality', 'tag-division', 'tag-traditional', 'tag-individual-dev'],
+  finance: ['tag-security', 'tag-sharing', 'tag-fin-autonomy', 'tag-quality'],
+  family: ['tag-family', 'tag-career', 'tag-ind-life', 'tag-flexible'],
+  autonomy: ['tag-personal-autonomy', 'tag-companion', 'tag-privacy', 'tag-explore'],
+};
 
 const QUIZ_THEMES = {
   intimacy: {
@@ -319,12 +331,18 @@ export async function submitQuiz(quizId, answers) {
     optMap = cacheOptionsFromDetail(detail.code, detail.questions);
   }
 
-  // 統計選項對應的 per_tag_code 票數
+  // 統計選項對應的 per_tag_code 票數（供計分與價值觀光譜百分比使用）
+  const quizTagCodes = QUIZ_TAG_CODES[quizId] || [];
   const counts = new Map();
+  for (const code of quizTagCodes) {
+    counts.set(code, 0);
+  }
+  let totalVotes = 0;
   for (const optionId of Object.values(answers || {})) {
     const tagCode = optMap.get(String(optionId));
     if (tagCode) {
       counts.set(tagCode, (counts.get(tagCode) || 0) + 1);
+      totalVotes += 1;
     }
   }
 
@@ -342,6 +360,15 @@ export async function submitQuiz(quizId, answers) {
     winnerTagCode = optMap.values().next().value || 'tag-growth';
   }
 
+  // 換算 4 種人格百分比存進本地 quizResults.scores（之後資料庫 quiz_fills 支援後改存資料庫）
+  let scores = null;
+  if (totalVotes > 0) {
+    scores = {};
+    for (const [tagCode, count] of counts.entries()) {
+      scores[tagCode] = Math.round((count / totalVotes) * 100);
+    }
+  }
+
   const reward = await supabaseQuiz.submitQuiz(quizId, winnerTagCode);
   const now = new Date().toISOString();
 
@@ -351,7 +378,7 @@ export async function submitQuiz(quizId, answers) {
     time: now,
   });
 
-  // 其他頁面目前仍讀假後端，同步一份結果讓更衣室／探索頁／代表角色保持連動
+  // 其他頁面目前仍讀假後端，同步一份結果與光譜分數讓結果頁／更衣室／探索頁／代表角色保持連動
   mutateState((s) => {
     const prevResult = s.quizResults.find(
       (r) => r.userId === CURRENT_USER_ID && r.quizId === quizId,
@@ -365,6 +392,7 @@ export async function submitQuiz(quizId, answers) {
         userId: CURRENT_USER_ID,
         quizId,
         personaTagId: winnerTagCode,
+        scores,
         time: now,
       },
     ];
@@ -388,6 +416,8 @@ export async function submitQuiz(quizId, answers) {
     };
   });
 
+  emitDataChange('quiz');
+
   const visual = TAG_VISUAL_META[winnerTagCode];
   return {
     quizId,
@@ -405,7 +435,88 @@ export async function submitQuiz(quizId, answers) {
 }
 
 /**
- * 取得某份測驗的結果人格與最合拍推薦對象（Supabase）
+ * 查詢同一份測驗中跟自己人格契合分數最高的 3 個人格（讀 Supabase calculate 表，編號小的在前）
+ */
+async function fetchTopMatchedPersonas(quizCode, myPtagId, myTagCode) {
+  const report = PERSONA_REPORTS[myTagCode] || null;
+  const figmaMatches = report?.matches || [];
+  const figmaMatchByCode = new Map(figmaMatches.map((m) => [m.targetCode, m]));
+
+  const buildMatchCard = (targetCode, score, rankIdx) => {
+    const figma = figmaMatchByCode.get(targetCode);
+    const targetReport = PERSONA_REPORTS[targetCode];
+    const targetVisual = TAG_VISUAL_META[targetCode];
+    return {
+      code: targetCode,
+      name: figma?.targetName || targetReport?.name || targetVisual?.name || targetCode,
+      mascot: figma?.targetMascot || targetReport?.specs?.mascot || '',
+      personaId: targetReport?.personaId || targetVisual?.personaId || 'cookie',
+      avatarTone: targetReport?.avatarTone || targetVisual?.variant || 'lavender',
+      badge: figma?.badge || (rankIdx === 0 ? '最合拍' : rankIdx === 1 ? '默契拍檔' : '互補成長'),
+      score,
+      description:
+        figma?.description ||
+        targetReport?.quote ||
+        '你們在核心價值上很有機會找到舒服的相處節奏。',
+      tip: figma?.tip || targetReport?.reminder || '多分享彼此在意的小細節，讓默契自然累積。',
+    };
+  };
+
+  // 從 Supabase 讀取同份測驗的 4 個人格與 calculate 分數（ptag_id <= target_tag_id）
+  try {
+    if (myPtagId != null) {
+      const [{ data: quizTags, error: tagErr }, { data: calcRows, error: calcErr }] =
+        await Promise.all([
+          supabase
+            .from('per_tag')
+            .select('ptag_id, code, ptag_name, quiz!inner(code)')
+            .eq('quiz.code', quizCode),
+          supabase
+            .from('calculate')
+            .select('ptag_id, target_tag_id, score')
+            .or(`ptag_id.eq.${myPtagId},target_tag_id.eq.${myPtagId}`),
+        ]);
+
+      if (!tagErr && !calcErr && Array.isArray(quizTags) && quizTags.length > 0 && Array.isArray(calcRows) && calcRows.length > 0) {
+        const scoreMap = new Map();
+        for (const row of calcRows) {
+          const a = Math.min(row.ptag_id, row.target_tag_id);
+          const b = Math.max(row.ptag_id, row.target_tag_id);
+          scoreMap.set(`${a}:${b}`, row.score);
+        }
+
+        const figmaRankOrder = new Map(figmaMatches.map((m, i) => [m.targetCode, i]));
+        const scored = quizTags
+          .map((t) => {
+            const a = Math.min(myPtagId, t.ptag_id);
+            const b = Math.max(myPtagId, t.ptag_id);
+            const score = scoreMap.get(`${a}:${b}`);
+            return { code: t.code, ptagId: t.ptag_id, score };
+          })
+          .filter((item) => typeof item.score === 'number')
+          .sort((x, y) => {
+            if (y.score !== x.score) return y.score - x.score;
+            const rx = figmaRankOrder.has(x.code) ? figmaRankOrder.get(x.code) : 99;
+            const ry = figmaRankOrder.has(y.code) ? figmaRankOrder.get(y.code) : 99;
+            if (rx !== ry) return rx - ry;
+            return x.ptagId - y.ptagId;
+          })
+          .slice(0, 3);
+
+        if (scored.length > 0) {
+          return scored.map((item, idx) => buildMatchCard(item.code, item.score, idx));
+        }
+      }
+    }
+  } catch {
+    // 若 calculate 查詢失敗則降級使用預設契合資料
+  }
+
+  return figmaMatches.slice(0, 3).map((m, idx) => buildMatchCard(m.targetCode, m.figmaScore, idx));
+}
+
+/**
+ * 取得某份測驗的結果人格與完整報告資料（Supabase + 光譜分數 + calculate 契合度）
  * @param {string} quizId - 測驗代碼
  */
 export async function getResult(quizId) {
@@ -420,45 +531,85 @@ export async function getResult(quizId) {
       quiz,
       completed: false,
       personaTag: null,
+      report: null,
+      scores: null,
+      primaryPercent: null,
+      spectrum: [],
+      matchedPersonas: [],
       topMatches: [],
       coinsEarned: [],
       rewardAlreadyClaimed: false,
     };
   }
 
+  const resolvedQuizCode = res.quiz_code || quiz?.id || quizId;
   const visual = TAG_VISUAL_META[res.code];
+  const report = PERSONA_REPORTS[res.code] || null;
   const personaTag = {
     id: res.code,
     name: res.per_tagname || visual?.name || res.code,
     description: res.description || '',
-    quizId: res.quiz_code || quizId,
-    personaId: visual?.personaId || 'green-apple',
+    quizId: resolvedQuizCode,
+    personaId: visual?.personaId || report?.personaId || 'green-apple',
     variant: visual?.variant || 'mint',
     tagline: visual?.tagline || '',
   };
 
-  // 取得同頻推薦對象（若 get_best_match_users RPC 尚未部署或查無資料，優雅降級為空陣列）
-  let topMatches = [];
-  try {
-    const matches = await getBestMatchUsers(res.code, 3);
-    topMatches = matches.map((m) => {
-      const mTagCode = m.primary_tag_code || m.tags?.[0]?.code;
-      const mVisual = mTagCode ? TAG_VISUAL_META[mTagCode] : null;
-      return {
-        id: m.user_id,
-        name: m.user_name,
-        personaId: mVisual?.personaId || 'cookie',
-        avatarBg: AVATAR_BG_BY_VARIANT[mVisual?.variant || 'lavender'] || 'bg-aurora',
-        score: m.score,
-      };
-    });
-  } catch {
-    topMatches = [];
-  }
+  // 從本地假後端讀取該份測驗的各人格百分比分數（僅在人格一致時採用）
+  const mockResult = getState().quizResults.find(
+    (r) => r.userId === CURRENT_USER_ID && r.quizId === resolvedQuizCode,
+  );
+  const scores =
+    mockResult?.scores && mockResult.personaTagId === res.code ? mockResult.scores : null;
+
+  // 組成 4 個人格的光譜清單：自己的人格固定排第一，其餘 3 個依測驗順序排
+  const quizTagCodes = QUIZ_TAG_CODES[resolvedQuizCode] || [];
+  const orderedCodes = [
+    res.code,
+    ...quizTagCodes.filter((c) => c !== res.code),
+  ];
+  const spectrum = orderedCodes.map((code) => {
+    const r = PERSONA_REPORTS[code];
+    const v = TAG_VISUAL_META[code];
+    return {
+      code,
+      name: r?.name || v?.name || code,
+      personaId: r?.personaId || v?.personaId || 'cookie',
+      avatarTone: r?.avatarTone || v?.variant || 'lavender',
+      percent: scores && typeof scores[code] === 'number' ? scores[code] : null,
+      isPrimary: code === res.code,
+    };
+  });
+
+  const primaryPercent =
+    scores && typeof scores[res.code] === 'number' ? scores[res.code] : null;
+
+  // 取得推薦的 3 個人格（讀 calculate 表）與相容舊欄位的 topMatches
+  const [matchedPersonas, topMatches] = await Promise.all([
+    fetchTopMatchedPersonas(resolvedQuizCode, res.per_tag_id, res.code),
+    (async () => {
+      try {
+        const matches = await getBestMatchUsers(res.code, 3);
+        return matches.map((m) => {
+          const mTagCode = m.primary_tag_code || m.tags?.[0]?.code;
+          const mVisual = mTagCode ? TAG_VISUAL_META[mTagCode] : null;
+          return {
+            id: m.user_id,
+            name: m.user_name,
+            personaId: mVisual?.personaId || 'cookie',
+            avatarBg: AVATAR_BG_BY_VARIANT[mVisual?.variant || 'lavender'] || 'bg-aurora',
+            score: m.score,
+          };
+        });
+      } catch {
+        return [];
+      }
+    })(),
+  ]);
 
   const completedDate = res.completed_at
     ? res.completed_at.slice(0, 10).replaceAll('-', '.')
-    : '';
+    : new Date().toISOString().slice(0, 10).replaceAll('-', '.');
 
   const lastReward = lastRewardByQuiz.get(quizId) || null;
 
@@ -467,6 +618,11 @@ export async function getResult(quizId) {
     completed: true,
     completedDate,
     personaTag,
+    report,
+    scores,
+    primaryPercent,
+    spectrum,
+    matchedPersonas,
     topMatches,
     coinsEarned: lastReward?.coinsEarned || [],
     rewardAlreadyClaimed: Boolean(lastReward?.alreadyClaimed),
@@ -474,21 +630,19 @@ export async function getResult(quizId) {
 }
 
 /**
- * 列出目前使用者已解鎖的所有人格（Supabase gets 表）
+ * 列出目前使用者已解鎖的所有人格（Supabase gets 表＋equips 穿搭）
  */
 export async function listUnlockedPersonas() {
   const rows = await supabaseQuiz.listUnlockedPersonas();
-  const mockEquipped = getState().equipped || [];
 
   // 依解鎖時間由新到舊排序（src/api/quiz.ts 回傳升冪，反轉後最新在前）
-  const unlockedTags = [...rows].reverse().map((row) => {
+  const orderedRows = [...rows].reverse();
+  const outfits = await Promise.all(
+    orderedRows.map((row) => getOutfit(row.code).catch(() => ({}))),
+  );
+
+  const unlockedTags = orderedRows.map((row, idx) => {
     const visual = TAG_VISUAL_META[row.code];
-    const outfit = {};
-    for (const eq of mockEquipped) {
-      if (eq.userId === CURRENT_USER_ID && eq.personaTagId === row.code) {
-        outfit[eq.slot] = eq.itemId;
-      }
-    }
     return {
       id: row.code,
       name: row.per_tagname || visual?.name || row.code,
@@ -497,7 +651,7 @@ export async function listUnlockedPersonas() {
       personaId: visual?.personaId || 'green-apple',
       variant: visual?.variant || 'mint',
       tagline: visual?.tagline || '',
-      outfit,
+      outfit: outfits[idx] || {},
     };
   });
 

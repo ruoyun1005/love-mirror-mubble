@@ -54,7 +54,7 @@ export function InviteSheet({ candidate, open, onClose, onConfirm, sending = fal
       {/* Header with Persona Avatar */}
       <div className="flex items-center gap-3">
         <div className="size-[56px] rounded-[18px] bg-rose/60 flex items-center justify-center shrink-0">
-          <Character id={candidate.personaId} size={46} showLimbs={false} />
+          <Character id={candidate.personaId} outfit={candidate.outfit} size={46} />
         </div>
         <div className="min-w-0">
           <h2 className="font-display text-[22px] leading-snug text-ink">

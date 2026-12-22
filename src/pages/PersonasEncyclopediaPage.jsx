@@ -37,7 +37,7 @@ const DOCK_ROUTES = {
  */
 export function PersonasEncyclopediaPage({ unlockedIds: unlockedIdsProp }) {
   const navigate = useNavigate();
-  const { status, unlockedPersonaIds, error, reload } = useUnlockedPersonas();
+  const { status, unlockedPersonaIds, unlockedTags, error, reload } = useUnlockedPersonas();
   const [selectedPersona, setSelectedPersona] = useState(null);
 
   const hasOverride = Array.isArray(unlockedIdsProp);
@@ -47,6 +47,18 @@ export function PersonasEncyclopediaPage({ unlockedIds: unlockedIdsProp }) {
   const isSelectedUnlocked = selectedPersona
     ? unlockedIds.includes(selectedPersona.id)
     : false;
+
+  const handleViewReport = () => {
+    if (!selectedPersona) return;
+    const tag = unlockedTags.find((t) => t.personaId === selectedPersona.id);
+    // 同一份測驗重測後可能解鎖兩個角色，結果頁只會顯示最新的，此時改看該角色自己的分析
+    const isOnlyResult =
+      tag?.quizId && unlockedTags.filter((t) => t.quizId === tag.quizId).length === 1;
+    navigate(
+      isOnlyResult ? `/quiz/${tag.quizId}/result` : `/personas/${selectedPersona.id}/report`,
+      { state: { from: '/personas' } },
+    );
+  };
 
   return (
     <SafeAreaLayout
@@ -188,6 +200,11 @@ export function PersonasEncyclopediaPage({ unlockedIds: unlockedIdsProp }) {
             >
               {isSelectedUnlocked ? '帶進魔法更衣室' : '前往心理測驗'}
             </Button>
+            {isSelectedUnlocked && (
+              <Button variant="secondary" size="lg" fullWidth onClick={handleViewReport}>
+                看角色分析
+              </Button>
+            )}
           </div>
         )}
       </BottomSheet>

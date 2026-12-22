@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listCoinLedger } from '../data/api/userApi';
-import { subscribe } from '../data/mock/mockBackend';
+import { onDataChange } from '../data/api/syncBus';
 
 /**
  * 讀取並訂閱目前使用者的泡泡幣收支紀錄（預設最近 20 筆）
@@ -30,7 +30,7 @@ export function useCoinLedger(limit = 20) {
 
   useEffect(() => {
     load();
-    return subscribe(() => {
+    return onDataChange(() => {
       load({ silent: true });
     });
   }, [load]);

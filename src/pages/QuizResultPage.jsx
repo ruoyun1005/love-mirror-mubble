@@ -1,51 +1,179 @@
 import React, { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Button,
   Card,
+  FloatingDock,
   Heading,
   Icon,
   PersonaCanvas,
   SafeAreaLayout,
   Text,
-  getPersonaById,
 } from '../design-system';
+import {
+  BehaviorList,
+  BlindSpotReminder,
+  Disclaimer,
+  ExportCardSheet,
+  MatchRecommendations,
+  PhilosophyCard,
+  ResultHeroCard,
+  StrengthCard,
+  ValueSpectrum,
+} from '../components/quiz-report';
+import { PERSONA_REPORTS } from '../data/content/personaReports';
 import { useQuizResult } from '../hooks/useQuizResult';
 
+const DOCK_ROUTES = {
+  quiz: '/quiz',
+  chat: '/chat',
+  explore: '/explore',
+  wardrobe: '/wardrobe',
+  profile: '/profile',
+};
+
+const QUIZ_TITLES_BY_TAG_PREFIX = {
+  'tag-commitment': { id: 'intimacy', title: '親密關係與承諾價值' },
+  'tag-loyalty': { id: 'intimacy', title: '親密關係與承諾價值' },
+  'tag-rel-autonomy': { id: 'intimacy', title: '親密關係與承諾價值' },
+  'tag-growth': { id: 'intimacy', title: '親密關係與承諾價值' },
+  'tag-equality': { id: 'equality', title: '平等與性別角色價值' },
+  'tag-division': { id: 'equality', title: '平等與性別角色價值' },
+  'tag-traditional': { id: 'equality', title: '平等與性別角色價值' },
+  'tag-individual-dev': { id: 'equality', title: '平等與性別角色價值' },
+  'tag-security': { id: 'finance', title: '金錢與經濟價值' },
+  'tag-sharing': { id: 'finance', title: '金錢與經濟價值' },
+  'tag-fin-autonomy': { id: 'finance', title: '金錢與經濟價值' },
+  'tag-quality': { id: 'finance', title: '金錢與經濟價值' },
+  'tag-family': { id: 'family', title: '家庭與未來生涯價值' },
+  'tag-career': { id: 'family', title: '家庭與未來生涯價值' },
+  'tag-ind-life': { id: 'family', title: '家庭與未來生涯價值' },
+  'tag-flexible': { id: 'family', title: '家庭與未來生涯價值' },
+  'tag-personal-autonomy': { id: 'autonomy', title: '自主、個人自由與成長價值' },
+  'tag-companion': { id: 'autonomy', title: '自主、個人自由與成長價值' },
+  'tag-privacy': { id: 'autonomy', title: '自主、個人自由與成長價值' },
+  'tag-explore': { id: 'autonomy', title: '自主、個人自由與成長價值' },
+};
+
+const QUIZ_TAG_GROUPS = {
+  intimacy: ['tag-commitment', 'tag-loyalty', 'tag-rel-autonomy', 'tag-growth'],
+  equality: ['tag-equality', 'tag-division', 'tag-traditional', 'tag-individual-dev'],
+  finance: ['tag-security', 'tag-sharing', 'tag-fin-autonomy', 'tag-quality'],
+  family: ['tag-family', 'tag-career', 'tag-ind-life', 'tag-flexible'],
+  autonomy: ['tag-personal-autonomy', 'tag-companion', 'tag-privacy', 'tag-explore'],
+};
+
+function buildDevPreviewData(tagCode) {
+  const report = PERSONA_REPORTS[tagCode];
+  if (!report) return null;
+  const quizMeta = QUIZ_TITLES_BY_TAG_PREFIX[tagCode] || { id: 'intimacy', title: '親密關係與承諾價值' };
+  const group = QUIZ_TAG_GROUPS[quizMeta.id] || [];
+  const ordered = [tagCode, ...group.filter((c) => c !== tagCode)];
+  const spectrum = ordered.map((code) => {
+    const r = PERSONA_REPORTS[code];
+    return {
+      code,
+      name: r?.name || code,
+      personaId: r?.personaId || 'cookie',
+      avatarTone: r?.avatarTone || 'lavender',
+      percent: null,
+      isPrimary: code === tagCode,
+    };
+  });
+  const matchedPersonas = (report.matches || []).map((m) => {
+    const target = PERSONA_REPORTS[m.targetCode];
+    return {
+      code: m.targetCode,
+      name: m.targetName,
+      mascot: m.targetMascot,
+      personaId: target?.personaId || 'cookie',
+      avatarTone: target?.avatarTone || 'lavender',
+      badge: m.badge,
+      score: m.figmaScore,
+      description: m.description,
+      tip: m.tip,
+    };
+  });
+  return {
+    quiz: { id: quizMeta.id, title: quizMeta.title },
+    completed: true,
+    completedDate: '2026.12.16',
+    personaTag: { id: tagCode, name: report.name, personaId: report.personaId },
+    report,
+    primaryPercent: null,
+    spectrum,
+    matchedPersonas,
+  };
+}
+
 /**
- * 08 測驗結果與分享 (Figma node 93:2084)
- * 透過 useQuizResult(quizId) 取得我的人格與動態計算的最合拍用戶。
+ * 完整測驗結果報告頁 (Figma node 237:10909 Complete Result Report · switch Role)
+ * 路由：/quiz/:quizId/result
  */
 export function QuizResultPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { quizId = 'intimacy' } = useParams();
-  const [exported, setExported] = useState(false);
+  const [searchParams] = useSearchParams();
+  const [exportOpen, setExportOpen] = useState(false);
+  const devPreviewTag = import.meta.env.DEV ? searchParams.get('previewTag') : null;
+  const devPreviewResult = devPreviewTag ? buildDevPreviewData(devPreviewTag) : null;
 
-  const { status, result, error, reload } = useQuizResult(quizId);
+  const { status: hookStatus, result: hookResult, error, reload } = useQuizResult(quizId);
+  const status = devPreviewResult ? 'ready' : hookStatus;
+  const result = devPreviewResult || hookResult;
 
-  const handleExport = () => {
-    setExported(true);
-    setTimeout(() => setExported(false), 2500);
+  const handleExplorePersona = (targetTagCode) => {
+    // TODO: 探索頁支援依人格標籤篩選後，改為帶入 ?persona=<targetTagCode> 篩選該人格
+    void targetTagCode;
+    navigate('/explore');
   };
 
+  const report = result?.report || (result?.personaTag?.id ? PERSONA_REPORTS[result.personaTag.id] : null);
+
   return (
-    <SafeAreaLayout contentClassName="pt-4 sm:safe-area-top pb-8 gap-4">
-      {/* Header */}
-      <header className="flex items-center gap-3 w-full">
-        <button
-          type="button"
-          onClick={() => navigate('/quiz')}
-          aria-label="返回心理測驗"
-          className="inline-flex items-center justify-center size-[44px] rounded-full bg-white shadow-card text-ink hover:bg-aurora transition-colors cursor-pointer shrink-0"
-        >
-          <Icon name="back" size={20} />
-        </button>
-        <h1 className="text-h3 font-bold text-ink">你的戀愛價值觀</h1>
+    <SafeAreaLayout
+      className="bg-[#f8f9fc]"
+      contentClassName="pt-4 sm:safe-area-top pb-28 gap-3"
+      bottomSlot={
+        <FloatingDock
+          activeTab="quiz"
+          onTabChange={(tab) => navigate(DOCK_ROUTES[tab] || '/quiz')}
+        />
+      }
+    >
+      {/* Top bar */}
+      <header className="flex items-center justify-between gap-3 w-full">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => navigate(location.state?.from || '/quiz')}
+            aria-label="返回上一頁"
+            className="inline-flex items-center justify-center size-[40px] rounded-full bg-white shadow-card text-ink hover:bg-aurora transition-colors cursor-pointer shrink-0"
+          >
+            <Icon name="back" size={18} />
+          </button>
+          <h1 className="text-[18px] font-bold text-ink truncate">完整測驗結果報告</h1>
+        </div>
+
+        {status === 'ready' && result?.completed && (
+          <button
+            type="button"
+            onClick={() => navigate(`/quiz/${quizId}/start`)}
+            className="text-caption font-bold text-primary bg-white px-3 py-1.5 rounded-pill border border-line shadow-card hover:bg-aurora transition-colors cursor-pointer shrink-0"
+          >
+            重新測驗
+          </button>
+        )}
       </header>
 
       {/* Loading */}
       {status === 'loading' && (
-        <div className="rounded-[28px] bg-white p-6 h-[420px] animate-pulse shadow-card" />
+        <div className="flex flex-col gap-3 w-full">
+          <div className="rounded-[24px] bg-white h-[480px] animate-pulse border border-line" />
+          <div className="rounded-[24px] bg-white h-[210px] animate-pulse border border-line" />
+          <div className="rounded-[24px] bg-white h-[140px] animate-pulse border border-line" />
+        </div>
       )}
 
       {/* Error */}
@@ -65,7 +193,7 @@ export function QuizResultPage() {
         <Card className="py-10 flex flex-col items-center text-center gap-3 rounded-[24px]">
           <PersonaCanvas personaId="star" size={88} showDefaultOutfit={false} />
           <Heading level="h3">你還沒做這份測驗喔</Heading>
-          <Text variant="sub">完成「{result.quiz?.title}」就能解鎖專屬分析報告。</Text>
+          <Text variant="sub">完成「{result.quiz?.title}」就能解鎖專屬完整分析報告。</Text>
           <Button
             variant="cta"
             fullWidth
@@ -77,113 +205,56 @@ export function QuizResultPage() {
         </Card>
       )}
 
-      {/* Ready: Completed Result */}
-      {status === 'ready' && result?.completed && result.personaTag && (() => {
-        const persona = getPersonaById(result.personaTag.personaId);
-        return (
-          <>
-            {/* Mint-to-Cream Result Showcase Card */}
-            <div
-              className="rounded-[28px] p-6 flex flex-col gap-3"
-              style={{
-                backgroundImage:
-                  'linear-gradient(180deg, #dcfce7 0%, #f0fdf4 45%, #fef9c3 100%)',
-              }}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-caption font-bold text-[#166534] tracking-wider">
-                  LOVE MIRROR BUBBLE
-                </span>
-                <span className="text-caption font-bold text-[#166534] tabular-nums">
-                  {result.completedDate}
-                </span>
-              </div>
+      {/* Ready: Complete Result Report */}
+      {status === 'ready' && result?.completed && report && (
+        <>
+          <ResultHeroCard
+            report={report}
+            quizTitle={result.quiz?.title || ''}
+            completedDate={result.completedDate}
+            primaryPercent={result.primaryPercent}
+          />
 
-              <p className="text-sub font-medium text-[#15803d]">{result.quiz?.title}</p>
+          <Button variant="cta" fullWidth onClick={() => setExportOpen(true)}>
+            匯出圖文卡片
+          </Button>
 
-              {/* Centered Persona */}
-              <div className="flex items-center justify-center py-4">
-                <PersonaCanvas personaId={persona.id} size={168} showDefaultOutfit={false} />
-              </div>
+          <ValueSpectrum
+            spectrum={result.spectrum}
+            primaryName={report.name}
+            primaryPercent={result.primaryPercent}
+          />
 
-              <h2 className="font-display text-[32px] leading-tight text-ink">
-                {result.personaTag.name}
-              </h2>
+          <PhilosophyCard text={report.philosophy} />
 
-              <div>
-                <span className="inline-flex items-center justify-center bg-white rounded-pill px-4 h-[32px] text-sub font-bold text-[#15803d]">
-                  {result.personaTag.tagline || `像${persona.shapeName}，讓愛持續生長`}
-                </span>
-              </div>
+          <BehaviorList behaviors={report.behaviors} />
 
-              <Text variant="sub" className="text-muted leading-[1.7] pt-1">
-                {result.personaTag.description}
-              </Text>
-            </div>
+          <StrengthCard
+            title={report.strength.title}
+            description={report.strength.description}
+          />
 
-            {/* Share CTA */}
-            <Button variant="cta" fullWidth onClick={handleExport}>
-              {exported ? '已匯出分享圖卡 ✓' : '匯出分享圖卡'}
-            </Button>
+          <BlindSpotReminder
+            blindSpot={report.blindSpot}
+            reminder={report.reminder}
+          />
 
-            {/* Top Compatible Users (動態推薦) */}
-            <div className="pt-2 flex flex-col gap-3">
-              <div className="flex items-center justify-between">
-                <Text variant="bodyBold">
-                  與此角色最合拍的 {result.topMatches.length} 位用戶
-                </Text>
-                <button
-                  type="button"
-                  onClick={() => navigate('/explore')}
-                  className="text-sub font-bold text-primary hover:underline cursor-pointer"
-                >
-                  查看全部 →
-                </button>
-              </div>
+          <MatchRecommendations
+            matches={result.matchedPersonas}
+            onExplorePersona={handleExplorePersona}
+          />
 
-              {result.topMatches.length === 0 ? (
-                <Card padding="md" className="text-center rounded-[20px]">
-                  <Text variant="sub" className="text-muted">
-                    目前沒有新的同頻推薦對象，去探索頁看看吧！
-                  </Text>
-                </Card>
-              ) : (
-                <div className="grid grid-cols-3 gap-2.5">
-                  {result.topMatches.map((user) => (
-                    <Card
-                      key={user.id}
-                      padding="sm"
-                      interactive
-                      onClick={() => navigate('/explore')}
-                      className="flex flex-col items-center text-center gap-1.5 rounded-[20px]"
-                    >
-                      <div
-                        className={[
-                          'size-[56px] rounded-[16px] flex items-center justify-center',
-                          user.avatarBg,
-                        ].join(' ')}
-                      >
-                        <PersonaCanvas
-                          personaId={user.personaId}
-                          size={46}
-                          showDefaultOutfit={false}
-                        />
-                      </div>
-                      <p className="text-sub font-bold text-ink mt-0.5 truncate w-full">
-                        {user.name}
-                      </p>
-                      <p className="text-caption font-bold text-teal tabular-nums">
-                        {user.score}%
-                      </p>
-                      <span className="text-caption font-bold text-primary">點選破冰 →</span>
-                    </Card>
-                  ))}
-                </div>
-              )}
-            </div>
-          </>
-        );
-      })()}
+          <Disclaimer />
+
+          {exportOpen && (
+            <ExportCardSheet
+              report={report}
+              quizTitle={result.quiz?.title || ''}
+              onClose={() => setExportOpen(false)}
+            />
+          )}
+        </>
+      )}
     </SafeAreaLayout>
   );
 }

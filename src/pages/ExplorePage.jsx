@@ -24,9 +24,12 @@ import { useMe } from '../hooks/useMe';
 import { useQuizzes } from '../hooks/useQuizzes';
 
 const FILTER_OPTIONS = [
-  { id: 'all', label: '全部推薦' },
-  { id: 'high-match', label: '90% 以上高契合' },
+  { id: 'high-match', label: '80% 以上適合' },
   { id: 'intimacy', label: '親密關係與承諾' },
+  { id: 'equality', label: '平等與性別角色' },
+  { id: 'finance', label: '金錢與經濟' },
+  { id: 'family', label: '家庭與未來生涯' },
+  { id: 'autonomy', label: '自主與成長' },
 ];
 
 const NO_QUIZ_PERSONAS = [
@@ -159,7 +162,7 @@ export function ExplorePage({
   const resolvedUnreadInvites =
     typeof unreadInvites === 'number' ? unreadInvites : received.length;
 
-  const [selectedFilter, setSelectedFilter] = useState('all');
+  const [selectedFilter, setSelectedFilter] = useState('high-match');
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteTarget, setInviteTarget] = useState(null);
   const [sendingInvite, setSendingInvite] = useState(false);
@@ -174,11 +177,16 @@ export function ExplorePage({
   };
 
   const visibleCandidates = useMemo(() => {
-    if (selectedFilter === 'all') return candidates;
-    return candidates.filter((item) => item.categories?.includes(selectedFilter));
+    const matched = candidates.filter((item) => item.categories?.includes(selectedFilter));
+    if (selectedFilter === 'high-match') return matched;
+    // 選了測驗主題時，卡片左上角也顯示同一個主題
+    const label = FILTER_OPTIONS.find((option) => option.id === selectedFilter)?.label;
+    return matched.map((item) => ({ ...item, categoryLabel: label }));
   }, [candidates, selectedFilter]);
 
   const currentCandidate = visibleCandidates[0] || null;
+  const filterQuiz = quizzes.find((q) => q.id === selectedFilter);
+  const needsQuiz = Boolean(filterQuiz && !filterQuiz.completed);
 
   const handleSkip = async (candidate) => {
     if (!candidate || skippingId) return;
@@ -218,7 +226,6 @@ export function ExplorePage({
   };
 
   const handleResetDeck = () => {
-    setSelectedFilter('all');
     reload({ resetMock: true });
   };
 
@@ -320,7 +327,7 @@ export function ExplorePage({
                   size="md"
                   selected={isSelected}
                   onClick={() => setSelectedFilter(option.id)}
-                  className={isSelected ? 'h-[34px]' : 'h-[36px]'}
+                  className="shrink-0"
                 >
                   {option.label}
                 </Chip>
@@ -357,18 +364,33 @@ export function ExplorePage({
             {status === 'ready' && !currentCandidate && (
               <Card className="flex flex-col items-center text-center py-10 gap-3 rounded-[28px] shadow-card-elevated">
                 <PersonaCanvas personaId="star" size={96} showDefaultOutfit={false} />
-                <Heading level="h3">今天的同頻推薦已看完</Heading>
+                <Heading level="h3">
+                  {needsQuiz ? '你還沒做這份測驗' : '這個分類目前沒有推薦人選'}
+                </Heading>
                 <Text variant="sub">
-                  可以切換上方價值觀篩選，或重新瀏覽剛剛略過的人選。
+                  {needsQuiz
+                    ? `完成「${filterQuiz.title}」就能看到這個主題的同頻推薦。`
+                    : '可以切換上方價值觀篩選，或重新瀏覽剛剛略過的人選。'}
                 </Text>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleResetDeck}
-                  className="mt-1"
-                >
-                  重新查看推薦
-                </Button>
+                {needsQuiz ? (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => navigate(`/quiz/${filterQuiz.id}/start`)}
+                    className="mt-1"
+                  >
+                    前往做測驗
+                  </Button>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleResetDeck}
+                    className="mt-1"
+                  >
+                    重新查看推薦
+                  </Button>
+                )}
               </Card>
             )}
           </div>
