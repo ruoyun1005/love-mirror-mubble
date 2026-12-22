@@ -27,6 +27,10 @@ CREATE TABLE profile (
   bio TEXT 
 );
 
+ALTER TABLE profile ADD COLUMN coins INT NOT NULL DEFAULT 0 CHECK (coins >= 0);
+ALTER TABLE profile ADD COLUMN primary_ptag_id INT REFERENCES per_tag(ptag_id);
+
+
 CREATE TABLE quiz (
   quiz_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   code TEXT NOT NULL UNIQUE,             -- 前端用的文字代碼，例如 'intimacy'
@@ -129,7 +133,7 @@ CREATE TABLE achievement(
     achievement_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     code TEXT NOT NULL UNIQUE,
     name VARCHAR(100) NOT NULL,
-    description TEXT,
+    description TEXT  NOT NULL,
     reward_coins INT NOT NULL DEFAULT 0 CHECK (reward_coins >= 0)
 );
 
