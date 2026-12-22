@@ -1,6 +1,7 @@
 import * as supabaseMatch from '../../api/match';
 import * as supabaseQuiz from '../../api/quiz';
 import { PERSONA_REPORTS } from '../content/personaReports';
+import { getPartnerOutfits } from './partnerOutfitApi';
 import { getOutfit } from './wardrobeApi';
 
 const AVATAR_BG_BY_VARIANT = {
@@ -65,29 +66,36 @@ export async function listReceived() {
   ]);
   const myTagCodes = new Set(unlocked.map((t) => t.code));
 
-  return invites
-    .filter((inv) => inv.status === 'pending')
-    .map((inv) => {
-      const partnerMeta = getTagMeta(inv.partner_tag_code);
-      const inviteTagMeta = inv.invite_tag_code ? getTagMeta(inv.invite_tag_code) : null;
-      const isTagOutdated = Boolean(inv.invite_tag_code && !myTagCodes.has(inv.invite_tag_code));
+  const pending = invites.filter((inv) => inv.status === 'pending');
+  const outfitMap = await getPartnerOutfits(
+    pending.map((inv) => ({
+      userId: inv.partner_id,
+      tagCode: inv.partner_tag_code,
+    })),
+  );
 
-      return {
-        id: String(inv.match_id),
-        senderId: inv.partner_id,
-        name: inv.partner_name || '神秘泡泡',
-        personaId: partnerMeta.personaId,
-        personaName: partnerMeta.name,
-        avatarBg: AVATAR_BG_BY_VARIANT[partnerMeta.variant] || 'bg-aurora',
-        matchScore: typeof inv.score === 'number' ? inv.score : 0,
-        time: formatRelativeTime(inv.request_time),
-        tagId: inv.invite_tag_code,
-        tagLabel: `關於你的「${inviteTagMeta?.name || '特質標籤'}」`,
-        isTagOutdated,
-        message: inv.icebreaker_message || '',
-        status: inv.status,
-      };
-    });
+  return pending.map((inv) => {
+    const partnerMeta = getTagMeta(inv.partner_tag_code);
+    const inviteTagMeta = inv.invite_tag_code ? getTagMeta(inv.invite_tag_code) : null;
+    const isTagOutdated = Boolean(inv.invite_tag_code && !myTagCodes.has(inv.invite_tag_code));
+
+    return {
+      id: String(inv.match_id),
+      senderId: inv.partner_id,
+      name: inv.partner_name || '神秘泡泡',
+      personaId: partnerMeta.personaId,
+      personaName: partnerMeta.name,
+      partnerOutfit: outfitMap.get(inv.partner_id) || {},
+      avatarBg: AVATAR_BG_BY_VARIANT[partnerMeta.variant] || 'bg-aurora',
+      matchScore: typeof inv.score === 'number' ? inv.score : 0,
+      time: formatRelativeTime(inv.request_time),
+      tagId: inv.invite_tag_code,
+      tagLabel: `關於你的「${inviteTagMeta?.name || '特質標籤'}」`,
+      isTagOutdated,
+      message: inv.icebreaker_message || '',
+      status: inv.status,
+    };
+  });
 }
 
 /**
@@ -101,6 +109,13 @@ export async function listSent() {
     declined: '未配對',
   };
 
+  const outfitMap = await getPartnerOutfits(
+    invites.map((inv) => ({
+      userId: inv.partner_id,
+      tagCode: inv.partner_tag_code,
+    })),
+  );
+
   return invites.map((inv) => {
     const partnerMeta = getTagMeta(inv.partner_tag_code);
     const tagMeta = inv.invite_tag_code ? getTagMeta(inv.invite_tag_code) : partnerMeta;
@@ -110,6 +125,7 @@ export async function listSent() {
       receiverId: inv.partner_id,
       name: inv.partner_name || '神秘泡泡',
       personaId: partnerMeta.personaId,
+      partnerOutfit: outfitMap.get(inv.partner_id) || {},
       avatarBg: AVATAR_BG_BY_VARIANT[partnerMeta.variant] || 'bg-aurora',
       meta: `${tagMeta.name} · ${formatRelativeTime(inv.request_time)}`,
       status: inv.status === 'declined' ? 'unmatched' : inv.status,
@@ -138,9 +154,10 @@ export async function getRequestById(requestId) {
 
   const myMeta = getTagMeta(detail.my_tag_code);
   const partnerMeta = getTagMeta(detail.partner_tag_code);
-  const myOutfit = detail.my_tag_code
-    ? await getOutfit(detail.my_tag_code).catch(() => ({}))
-    : {};
+  const [myOutfit, partnerOutfitMap] = await Promise.all([
+    detail.my_tag_code ? getOutfit(detail.my_tag_code).catch(() => ({})) : Promise.resolve({}),
+    getPartnerOutfits([{ userId: detail.partner_id, tagCode: detail.partner_tag_code }]),
+  ]);
 
   return {
     requestId: String(detail.match_id),
@@ -152,7 +169,7 @@ export async function getRequestById(requestId) {
     myOutfit,
     partnerPersonaId: partnerMeta.personaId,
     partnerPersonaName: partnerMeta.name,
-    partnerOutfit: {},
+    partnerOutfit: partnerOutfitMap.get(detail.partner_id) || {},
     matchScore: typeof detail.score === 'number' ? detail.score : 0,
     isSenderMe: Boolean(detail.is_sender_me),
     coinsEarned: detail.coins_earned || [],

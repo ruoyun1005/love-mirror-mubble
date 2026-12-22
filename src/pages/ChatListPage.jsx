@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   Button,
   Card,
+  Character,
   FloatingDock,
   Heading,
   PersonaCanvas,
@@ -114,7 +115,7 @@ export function ChatListPage() {
                   chat.avatarBg || 'bg-aurora',
                 ].join(' ')}
               >
-                <PersonaCanvas personaId={chat.personaId} size={46} showDefaultOutfit={false} />
+                <Character id={chat.personaId} outfit={chat.partnerOutfit} size={46} />
               </div>
 
               <div className="min-w-0 flex-1">

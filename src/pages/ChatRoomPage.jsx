@@ -61,7 +61,7 @@ export function ChatRoomPage() {
                   room.avatarBg || 'bg-rose/70',
                 ].join(' ')}
               >
-                <PersonaCanvas personaId={room.personaId} size={36} showDefaultOutfit={false} />
+                <Character id={room.personaId} outfit={room.partnerOutfit} size={36} />
               </div>
 
               <div className="min-w-0">
@@ -119,7 +119,7 @@ export function ChatRoomPage() {
 
             {messages.length === 0 ? (
               <div className="py-10 flex flex-col items-center text-center gap-2">
-                <PersonaCanvas personaId={room.personaId} size={76} showDefaultOutfit={false} />
+                <Character id={room.personaId} outfit={room.partnerOutfit} size={76} />
                 <Text variant="sub" className="text-muted">
                   還沒有訊息，先傳一句招呼開始聊天吧！
                 </Text>
