@@ -14,9 +14,9 @@ const MAX_ACCOUNT_LENGTH = 100;
 const EMAIL_PATTERN = /^\S+@\S+\.\S+$/;
 const MIN_PASSWORD_LENGTH = 6; // Supabase 預設的密碼最小長度
 
-// 示範帳號：需先在 Supabase → Authentication → Users 建立（與 authApi 的 DEMO_EMAIL 相同）
-const DEMO_EMAIL = 'demo@lovemirror.app';
-const DEMO_PASSWORD = 'demo1234';
+// 示範帳號：對應 Supabase → Authentication → Users 內的測試帳號 test06@lovemirror.app
+const DEMO_EMAIL = 'test06@lovemirror.app';
+const DEMO_PASSWORD = 'test1234';
 
 const HERO_PERSONAS = [
   { id: 'fox', size: 150, left: -55, top: -2, rotate: -15 },
